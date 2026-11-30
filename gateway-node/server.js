@@ -356,6 +356,26 @@ app.get('/health', (req, res) => {
     });
 });
 
+let cachedWaVersion = null;
+let cachedWaVersionAt = 0;
+
+async function getWaVersion() {
+    if (cachedWaVersion && Date.now() - cachedWaVersionAt < 6 * 60 * 60 * 1000) {
+        return cachedWaVersion;
+    }
+    try {
+        const fetched = await Promise.race([
+            fetchLatestBaileysVersion(),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 2000)),
+        ]);
+        if (fetched?.version) {
+            cachedWaVersion = fetched.version;
+            cachedWaVersionAt = Date.now();
+        }
+    } catch (e) {}
+    return cachedWaVersion;
+}
+
 /**
  * Initialize Baileys Engine Session
  */
@@ -390,14 +410,7 @@ async function initBaileysSession(deviceId, workspaceId = null) {
 
     const { state, saveCreds } = await useMultiFileAuthState(authPath);
     const logger = pino({ level: 'error' });
-    let waVersion;
-    try {
-        const fetched = await Promise.race([
-            fetchLatestBaileysVersion(),
-            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000)),
-        ]);
-        if (fetched?.version) waVersion = fetched.version;
-    } catch (e) {}
+    const waVersion = await getWaVersion();
 
     const sock = makeWASocket({
         ...(waVersion ? { version: waVersion } : {}),
@@ -542,6 +555,12 @@ async function initBaileysSession(deviceId, workspaceId = null) {
             } else {
                 sessionData.status = 'disconnected';
                 sessionData.qr = null;
+                if (isLoggedOut && fs.existsSync(authPath)) {
+                    try {
+                        fs.rmSync(authPath, { recursive: true, force: true });
+                        console.log(`[Baileys LoggedOut] Cleared expired auth folder for Device ${deviceId}`);
+                    } catch (rmErr) {}
+                }
                 notifyLaravelStatus(deviceId, { status: 'disconnected', qr_code: null, workspace_id: sessionData.workspaceId });
             }
         }
@@ -739,9 +758,9 @@ app.post('/sessions/init', async (req, res) => {
     try {
         await initBaileysSession(device_id, workspace_id);
 
-        // Wait up to 6 seconds for initial QR emission or connection
+        // Wait up to 3.5 seconds for initial QR emission or connection (must return before Laravel's 6s HTTP timeout)
         let attempts = 0;
-        while (attempts < 24) {
+        while (attempts < 14) {
             const current = activeSessions.get(sessionId);
             if (current && (current.qr || current.status === 'connected')) {
                 return res.json({
