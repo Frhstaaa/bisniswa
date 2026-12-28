@@ -117,6 +117,7 @@ export default function PublicLayout({
         { label: 'Panduan', href: '/cara-pakai', key: 'cara-pakai', match: (u) => u.startsWith('/cara-pakai') },
         { label: 'Teknologi', href: '/dual-engine', key: 'dual-engine', match: (u) => u.startsWith('/dual-engine') },
         { label: 'API', href: '/rest-api', key: 'rest-api', match: (u) => u.startsWith('/rest-api') },
+        { label: 'Docs', href: '/docs', key: 'docs', match: (u) => u.startsWith('/docs') },
         { label: 'Harga', href: '/harga', key: 'harga', match: (u) => u.startsWith('/harga') || u.startsWith('/paket-harga') },
         { label: 'FAQ', href: '/faq', key: 'faq', match: (u) => u.startsWith('/faq') },
     ];
@@ -429,6 +430,7 @@ export default function PublicLayout({
                                     <li><Link href="/cara-pakai" prefetch className="hover:text-[#1e50ff] transition-colors">Panduan Integrasi</Link></li>
                                     <li><Link href="/dual-engine" prefetch className="hover:text-[#1e50ff] transition-colors">Teknologi UltraSync Engine</Link></li>
                                     <li><Link href="/rest-api" prefetch className="hover:text-[#1e50ff] transition-colors">Dokumentasi REST API</Link></li>
+                                    <li><Link href="/docs" prefetch className="hover:text-[#1e50ff] transition-colors">Pusat Dokumentasi</Link></li>
                                     <li><Link href="/harga" prefetch className="hover:text-[#1e50ff] transition-colors">Pilihan Paket Layanan</Link></li>
                                     <li><Link href="/faq" prefetch className="hover:text-[#1e50ff] transition-colors">Pusat Bantuan & FAQ</Link></li>
                                 </ul>

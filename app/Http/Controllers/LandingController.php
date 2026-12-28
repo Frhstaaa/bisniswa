@@ -95,6 +95,17 @@ class LandingController extends Controller
     }
 
     /**
+     * Dedicated Page: Pusat Dokumentasi Pengguna & Developer (Mulai Cepat, Fitur, REST API, Webhook).
+     */
+    public function documentation(): Response
+    {
+        return Inertia::render('Landing/Documentation', [
+            'plans' => $this->getCachedPlans(),
+            'stats' => $this->getPlatformStats(),
+        ]);
+    }
+
+    /**
      * Dedicated Page: Paket & Harga Langganan.
      */
     public function pricing(): Response
@@ -130,6 +141,7 @@ class LandingController extends Controller
             ['url' => "{$baseUrl}/cara-pakai", 'priority' => '0.8', 'changefreq' => 'weekly', 'lastmod' => $today],
             ['url' => "{$baseUrl}/dual-engine", 'priority' => '0.8', 'changefreq' => 'monthly', 'lastmod' => $today],
             ['url' => "{$baseUrl}/rest-api", 'priority' => '0.8', 'changefreq' => 'weekly', 'lastmod' => $today],
+            ['url' => "{$baseUrl}/docs", 'priority' => '0.9', 'changefreq' => 'weekly', 'lastmod' => $today],
             ['url' => "{$baseUrl}/faq", 'priority' => '0.7', 'changefreq' => 'monthly', 'lastmod' => $today],
         ];
 

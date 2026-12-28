@@ -31,6 +31,8 @@ Route::get('/sitemap.xml', [LandingController::class, 'sitemap'])->name('sitemap
 Route::get('/cara-pakai', [LandingController::class, 'howItWorks'])->name('landing.cara-pakai');
 Route::get('/dual-engine', [LandingController::class, 'dualEngine'])->name('landing.dual-engine');
 Route::get('/rest-api', [LandingController::class, 'restApi'])->name('landing.rest-api');
+Route::get('/docs', [LandingController::class, 'documentation'])->name('landing.docs');
+Route::redirect('/doc', '/docs', 301);
 Route::get('/harga', [LandingController::class, 'pricing'])->name('landing.pricing');
 Route::get('/paket-harga', [LandingController::class, 'pricing'])->name('landing.paket-harga');
 Route::get('/faq', [LandingController::class, 'faq'])->name('landing.faq');
