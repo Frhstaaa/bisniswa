@@ -202,6 +202,13 @@ function getPhoneByLid(rawLid) {
     return lidToPhoneMap.get(cleanLid) || null;
 }
 
+function getLidByPhone(rawPhone) {
+    const norm = normalizePhoneKey(rawPhone);
+    if (!norm) return null;
+    const lid = phoneToLidMap.get(norm);
+    return lid ? `${lid}@lid` : null;
+}
+
 // Initial load of mappings
 loadLidMappings();
 
@@ -1021,8 +1028,8 @@ app.post('/messages/send', async (req, res) => {
             });
         }
 
-        try {
-            let sent;
+        const dispatchBaileysPayload = async (targetJid) => {
+            let sentMsg;
 
             if (media_url) {
                 let localPath = null;
@@ -1056,34 +1063,34 @@ app.post('/messages/send', async (req, res) => {
                 const mediaSource = localPath ? fs.readFileSync(localPath) : { url: media_url };
 
                 if (isPdfOrDoc) {
-                    console.log(`[Baileys Send Document] To: ${jid}, File: ${media_filename || 'document.pdf'}, MIME: ${mimeType}`);
-                    sent = await session.client.sendMessage(jid, {
+                    console.log(`[Baileys Send Document] To: ${targetJid}, File: ${media_filename || 'document.pdf'}, MIME: ${mimeType}`);
+                    sentMsg = await session.client.sendMessage(targetJid, {
                         document: mediaSource,
                         mimetype: mimeType,
                         fileName: media_filename || path.basename(localPath || media_url) || 'document.pdf',
                         caption: message || '',
                     });
                 } else if (isImage) {
-                    console.log(`[Baileys Send Image] To: ${jid}, Caption: ${message || ''}`);
-                    sent = await session.client.sendMessage(jid, {
+                    console.log(`[Baileys Send Image] To: ${targetJid}, Caption: ${message || ''}`);
+                    sentMsg = await session.client.sendMessage(targetJid, {
                         image: mediaSource,
                         caption: message || '',
                     });
                 } else if (isVideo) {
-                    console.log(`[Baileys Send Video] To: ${jid}`);
-                    sent = await session.client.sendMessage(jid, {
+                    console.log(`[Baileys Send Video] To: ${targetJid}`);
+                    sentMsg = await session.client.sendMessage(targetJid, {
                         video: mediaSource,
                         caption: message || '',
                     });
                 } else if (isAudio) {
-                    console.log(`[Baileys Send Audio] To: ${jid}`);
-                    sent = await session.client.sendMessage(jid, {
+                    console.log(`[Baileys Send Audio] To: ${targetJid}`);
+                    sentMsg = await session.client.sendMessage(targetJid, {
                         audio: mediaSource,
                         mimetype: mimeType,
                     });
                 } else {
                     // Fallback to document
-                    sent = await session.client.sendMessage(jid, {
+                    sentMsg = await session.client.sendMessage(targetJid, {
                         document: mediaSource,
                         mimetype: mimeType,
                         fileName: media_filename || path.basename(localPath || media_url) || 'file.bin',
@@ -1091,23 +1098,65 @@ app.post('/messages/send', async (req, res) => {
                     });
                 }
             } else if (message) {
-                sent = await session.client.sendMessage(jid, { text: message });
+                sentMsg = await session.client.sendMessage(targetJid, { text: message });
             }
 
             // Interactive Poll
             if (poll_options && Array.isArray(poll_options) && poll_options.length > 0) {
                 try {
-                    const pollSent = await session.client.sendMessage(jid, {
+                    const pollSent = await session.client.sendMessage(targetJid, {
                         poll: {
                             name: poll_title || '📋 Silakan Ketuk Pilihan Layanan:',
                             values: poll_options,
                             selectableCount: 1,
                         },
                     });
-                    console.log(`[Baileys Poll Success] Poll dispatched to ${jid}`);
-                    if (!sent) sent = pollSent;
+                    console.log(`[Baileys Poll Success] Poll dispatched to ${targetJid}`);
+                    if (!sentMsg) sentMsg = pollSent;
                 } catch (pErr) {
                     console.warn(`[Baileys Poll Warning] ${pErr.message}`);
+                }
+            }
+
+            return sentMsg;
+        };
+
+        try {
+            let activeTargetJid = jid;
+            let sent;
+            try {
+                sent = await dispatchBaileysPayload(activeTargetJid);
+            } catch (primaryErr) {
+                const isBadReq = String(primaryErr?.message || '').toLowerCase().includes('bad-request');
+                if (isBadReq && !activeTargetJid.endsWith('@lid') && !activeTargetJid.endsWith('@g.us')) {
+                    let fallbackLid = getLidByPhone(to);
+                    if (!fallbackLid && session.client.signalRepository?.lidMapping?.getLIDForPN) {
+                        try {
+                            const mapped = await session.client.signalRepository.lidMapping.getLIDForPN(activeTargetJid);
+                            if (mapped) {
+                                fallbackLid = mapped.includes('@lid') ? mapped : `${mapped}@lid`;
+                                saveLidMapping(fallbackLid, to);
+                            }
+                        } catch (e) {}
+                    }
+                    if (!fallbackLid && session.client.onWhatsApp) {
+                        try {
+                            const [waInfo] = await session.client.onWhatsApp(activeTargetJid);
+                            if (waInfo?.lid) {
+                                fallbackLid = waInfo.lid.includes('@lid') ? waInfo.lid : `${waInfo.lid}@lid`;
+                                saveLidMapping(fallbackLid, to);
+                            }
+                        } catch (e) {}
+                    }
+                    if (fallbackLid) {
+                        console.log(`[Baileys Send Fallback] Retrying ${activeTargetJid} via LID ${fallbackLid}`);
+                        activeTargetJid = fallbackLid;
+                        sent = await dispatchBaileysPayload(activeTargetJid);
+                    } else {
+                        throw primaryErr;
+                    }
+                } else {
+                    throw primaryErr;
                 }
             }
 
