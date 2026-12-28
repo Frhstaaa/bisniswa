@@ -492,7 +492,7 @@ class EnterpriseFeaturesTest extends TestCase
 
         $res = $this->get('/api-access/download-docs');
         $res->assertStatus(200);
-        $res->assertHeader('content-disposition', 'attachment; filename=SAPA_Dokumentasi_Bridging_API.md');
+        $res->assertHeader('content-disposition', 'attachment; filename=SAPA_Panduan_Bridging_API.pdf');
     }
 
     public function test_webhook_test_ping(): void

@@ -9,9 +9,12 @@ use App\Traits\HasWorkspaceContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ApiController extends Controller
@@ -281,17 +284,44 @@ class ApiController extends Controller
         ]);
     }
 
-    public function downloadDocs(Request $request): StreamedResponse
+    public function downloadDocs(Request $request): BinaryFileResponse|StreamedResponse
     {
-        $filename = 'SAPA_Dokumentasi_Bridging_API.md';
         $baseUrl = rtrim($request->root() ?: config('app.url', 'https://mardirawa.frahesta.com'), '/');
+        $cacheDir = storage_path('app/docs_cache');
+        File::ensureDirectoryExists($cacheDir);
+
+        $hash = md5($baseUrl.'|'.filemtime(resource_path('views/docs/bridging-pdf.blade.php')));
+        $htmlPath = "{$cacheDir}/bridging_{$hash}.html";
+        $pdfPath = "{$cacheDir}/bridging_{$hash}.pdf";
+
+        if (! File::exists($pdfPath)) {
+            $html = view('docs.bridging-pdf', ['baseUrl' => $baseUrl])->render();
+            File::put($htmlPath, $html);
+
+            Process::timeout(20)->run([
+                'libreoffice',
+                '--headless',
+                '--infilter=HTML (StarWriter)',
+                '--convert-to',
+                'pdf',
+                '--outdir',
+                $cacheDir,
+                $htmlPath,
+            ]);
+        }
+
+        if (File::exists($pdfPath)) {
+            return response()->download($pdfPath, 'SAPA_Panduan_Bridging_API.pdf', [
+                'Content-Type' => 'application/pdf',
+            ]);
+        }
+
         $content = $this->getBridgingDocsMarkdown($baseUrl);
 
         return response()->streamDownload(function () use ($content) {
             echo $content;
-        }, $filename, [
+        }, 'SAPA_Dokumentasi_Bridging_API.md', [
             'Content-Type' => 'text/markdown; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
         ]);
     }
 

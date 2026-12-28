@@ -261,10 +261,10 @@ print(response.json())`,
                                 href="/api-access/download-docs"
                                 download
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-[#595959] hover:text-[#1677ff] hover:bg-white transition-all shadow-xs"
-                                title="Download panduan lengkap integrasi dan bridging WhatsApp API"
+                                title="Download panduan lengkap integrasi dan bridging WhatsApp API (PDF)"
                             >
-                                <FileText className="w-3.5 h-3.5 text-emerald-600" />
-                                <span>Panduan Bridging (.md)</span>
+                                <FileText className="w-3.5 h-3.5 text-rose-600" />
+                                <span>Panduan Bridging (.pdf)</span>
                             </a>
                             <div className="w-[1px] h-4 bg-slate-200 mx-0.5" />
                             <a
