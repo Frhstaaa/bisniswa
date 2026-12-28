@@ -690,6 +690,13 @@ class EnterpriseFeaturesTest extends TestCase
 
     public function test_device_rescan_qr_endpoint(): void
     {
+        Http::fake([
+            '127.0.0.1:3001/*' => Http::response([
+                'status' => 'qr_ready',
+                'qr' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+            ], 200),
+        ]);
+
         $this->actingAs($this->user);
 
         $response = $this->from('/devices')->post("/devices/{$this->device->id}/rescan");
