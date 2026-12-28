@@ -35,6 +35,10 @@ return [
         ],
     ],
 
+    'meta' => [
+        'app_secret' => env('META_APP_SECRET'),
+    ],
+
     'whatsapp_node' => [
         'url' => env('WHATSAPP_NODE_URL', 'http://127.0.0.1:3000'),
         'secret' => env('WHATSAPP_NODE_SECRET', 'internal_secret_token'),

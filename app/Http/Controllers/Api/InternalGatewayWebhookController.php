@@ -7,6 +7,7 @@ use App\Models\Contact;
 use App\Models\Device;
 use App\Models\Message;
 use App\Services\AutoReplyService;
+use App\Services\WhatsApp\MessageTracker;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,8 +16,26 @@ use Illuminate\Support\Facades\Log;
 class InternalGatewayWebhookController extends Controller
 {
     public function __construct(
-        protected AutoReplyService $autoReplyService
+        protected AutoReplyService $autoReplyService,
+        private MessageTracker $tracker,
     ) {}
+
+    public function messageStatus(Request $request): JsonResponse
+    {
+        if (! $this->verifySecret($request)) {
+            return response()->json(['error' => 'Forbidden'], 403);
+        }
+
+        $data = $request->validate([
+            'device_id' => 'required|integer',
+            'message_id' => 'required|string|max:191',
+            'status' => 'required|in:sent,delivered,read,failed',
+            'error' => 'nullable|string|max:1000',
+        ]);
+        $found = $this->tracker->receipt(Device::findOrFail($data['device_id']), $data['message_id'], $data['status'], $data['error'] ?? null);
+
+        return response()->json(['success' => $found], $found ? 200 : 404);
+    }
 
     protected function verifySecret(Request $request): bool
     {
@@ -128,14 +147,13 @@ class InternalGatewayWebhookController extends Controller
 
         $messageContent = $body ?? ($mediaUrl ? '[Media File]' : '');
 
-        // Deduplication check: ignore if exact same message arrived within last 10 seconds
-        $recentDuplicate = Message::where('workspace_id', $workspaceId)
+        $incoming = Message::where('workspace_id', $workspaceId)
             ->where('device_id', $device->id)
             ->where('direction', 'inbound')
-            ->where('receiver_number', $sender)
-            ->where('content', $messageContent)
-            ->where('created_at', '>=', Carbon::now()->subSeconds(10)->toDateTimeString())
-            ->first();
+            ->where('receiver_number', $sender);
+        $recentDuplicate = $request->filled('message_id')
+            ? $incoming->where('external_id', $request->input('message_id'))->first()
+            : $incoming->where('content', $messageContent)->where('created_at', '>=', now()->subSeconds(10))->first();
 
         if ($recentDuplicate) {
             Log::info("Ignored duplicate inbound message from {$sender} for Device {$device->id}");
@@ -152,6 +170,7 @@ class InternalGatewayWebhookController extends Controller
             'workspace_id' => $workspaceId,
             'device_id' => $device->id,
             'direction' => 'inbound',
+            'external_id' => $request->input('message_id'),
             'receiver_number' => $sender,
             'message_type' => ! empty($mediaUrl) ? 'media' : 'text',
             'content' => $messageContent,
@@ -159,6 +178,10 @@ class InternalGatewayWebhookController extends Controller
             'status' => 'delivered',
             'sent_at' => Carbon::now(),
         ]);
+
+        if (! $request->boolean('is_group')) {
+            $this->tracker->reply($message, $request->input('quoted_id'), $request->integer('sent_timestamp') ?: null);
+        }
 
         // Auto-save to contacts if not existing and is a valid individual phone number (max 15 digits)
         $cleanDigits = preg_replace('/[^0-9]/', '', $sender);

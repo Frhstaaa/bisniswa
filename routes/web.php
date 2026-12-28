@@ -19,6 +19,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\InboxController;
 use App\Http\Controllers\LandingController;
+use App\Http\Controllers\MessageLogController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SubscriptionController;
@@ -91,6 +92,7 @@ Route::middleware('auth')->group(function () {
 
     // Live Chat Inbox (Shared Team Inbox)
     Route::get('/inbox', [InboxController::class, 'index'])->name('inbox.index');
+    Route::get('/message-log', [MessageLogController::class, 'index'])->name('messages.log');
     Route::post('/inbox/send', [InboxController::class, 'sendMessage'])->name('inbox.send');
     Route::get('/inbox/sync', [InboxController::class, 'sync'])->name('inbox.sync');
     Route::get('/inbox/conversation-messages', [InboxController::class, 'conversationMessages'])->name('inbox.conversation-messages');

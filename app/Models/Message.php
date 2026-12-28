@@ -24,6 +24,12 @@ class Message extends Model
         'external_id',
         'scheduled_at',
         'sent_at',
+        'delivered_at',
+        'read_at',
+        'failed_at',
+        'replied_at',
+        'reply_quoted',
+
     ];
 
     protected function casts(): array
@@ -31,6 +37,11 @@ class Message extends Model
         return [
             'scheduled_at' => 'datetime',
             'sent_at' => 'datetime',
+            'delivered_at' => 'datetime',
+            'read_at' => 'datetime',
+            'failed_at' => 'datetime',
+            'replied_at' => 'datetime',
+            'reply_quoted' => 'boolean',
         ];
     }
 

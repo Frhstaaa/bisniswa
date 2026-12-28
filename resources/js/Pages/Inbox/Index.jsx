@@ -121,7 +121,11 @@ export default function InboxIndex({
     useEffect(() => {
         if (!currentPhone || isComposingNew) return;
 
+        const controller = new AbortController();
+        let syncing = false;
         const syncInterval = setInterval(async () => {
+            if (syncing) return;
+            syncing = true;
             try {
                 // Get the highest integer ID from currently displayed messages
                 const numericIds = messages
@@ -131,6 +135,7 @@ export default function InboxIndex({
 
                 const queryUrl = `/inbox/sync?phone=${encodeURIComponent(currentPhone)}${afterId > 0 ? `&after_id=${afterId}` : ''}`;
                 const res = await fetch(queryUrl, {
+                    signal: controller.signal,
                     headers: {
                         Accept: 'application/json',
                         'X-Requested-With': 'XMLHttpRequest',
@@ -141,6 +146,13 @@ export default function InboxIndex({
                 const data = await res.json();
 
                 if (data.success) {
+                    if (data.statuses) {
+                        setMessages(prev => {
+                            if (!prev.some(m => data.statuses[m.id] && data.statuses[m.id] !== m.status)) return prev;
+                            return prev.map(m => data.statuses[m.id] && data.statuses[m.id] !== m.status
+                                ? { ...m, status: data.statuses[m.id] } : m);
+                        });
+                    }
                     if (data.messages && data.messages.length > 0) {
                         setMessages((prev) => {
                             const existingIds = new Set(prev.map((m) => m.id));
@@ -180,10 +192,15 @@ export default function InboxIndex({
                 }
             } catch (err) {
                 // Silent fail on background poll to avoid console noise
+            } finally {
+                syncing = false;
             }
         }, 2500);
 
-        return () => clearInterval(syncInterval);
+        return () => {
+            clearInterval(syncInterval);
+            controller.abort();
+        };
     }, [currentPhone, messages, isComposingNew, scrollToBottom]);
 
     // =========================================================================
@@ -434,6 +451,7 @@ export default function InboxIndex({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        <Button asChild variant="outline" size="sm"><Link href="/message-log">Log Pesan</Link></Button>
                         {subscription && (
                             <Link
                                 href="/subscriptions"
@@ -926,9 +944,9 @@ export default function InboxIndex({
                                                                     ) : isFailed ? (
                                                                         <AlertCircle className="w-3.5 h-3.5 text-rose-500" />
                                                                     ) : msg.status === 'read' ? (
-                                                                        <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />
+                                                                        <CheckCheck aria-label="Dibaca" className="w-3.5 h-3.5 text-sky-600" />
                                                                     ) : msg.status === 'delivered' ? (
-                                                                        <CheckCheck className="w-3.5 h-3.5 text-[#53bdeb]" />
+                                                                        <CheckCheck aria-label="Diterima" className="w-3.5 h-3.5 text-slate-500" />
                                                                     ) : (
                                                                         <Check className="w-3.5 h-3.5 text-[#8696a0]" />
                                                                     )}

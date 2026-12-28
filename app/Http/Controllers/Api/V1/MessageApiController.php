@@ -240,9 +240,11 @@ class MessageApiController extends Controller
             'message_type' => ! empty($validated['media_url']) ? 'media' : 'text',
             'content' => $messageContent,
             'media_url' => $validated['media_url'] ?? null,
-            'status' => $isSuccess ? ($dispatch['status'] ?? 'delivered') : 'failed',
+            'status' => $isSuccess ? ($dispatch['status'] ?? 'sent') : 'failed',
             'error_message' => $isSuccess ? null : ($dispatch['error'] ?? 'Pengiriman gagal dari server WhatsApp.'),
-            'sent_at' => now(),
+            'external_id' => $dispatch['message_id'] ?? null,
+            'failed_at' => $isSuccess ? null : now(),
+            'sent_at' => $isSuccess ? now() : null,
         ]);
 
         $monthlyQuota = (int) $subscription->monthly_message_quota;

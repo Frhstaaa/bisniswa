@@ -14,6 +14,7 @@ use App\Models\Subscription;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Services\WhatsApp\BroadcastDispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -277,6 +278,118 @@ class EnterpriseFeaturesTest extends TestCase
             ]);
     }
 
+    private function trackedMessage(string $externalId): Message
+    {
+        return Message::create([
+            'workspace_id' => $this->workspace->id,
+            'device_id' => $this->device->id,
+            'direction' => 'outbound',
+            'external_id' => $externalId,
+            'receiver_number' => '+6281234567891',
+            'message_type' => 'text',
+            'content' => 'Tagihan April',
+            'status' => 'sent',
+            'sent_at' => now(),
+        ]);
+    }
+
+    public function test_inbox_receipts_preserve_read_status_and_quoted_reply_targets_only_the_original(): void
+    {
+        Http::fake(['*/messages/send' => Http::response(['success' => true, 'status' => 'sent', 'message_id' => 'wa1'])]);
+        $this->actingAs($this->user)->postJson('/inbox/send', [
+            'device_id' => $this->device->id, 'phone' => '+6281234567891', 'message' => 'Tagihan April',
+        ])->assertOk();
+        $message = Message::sole();
+        $this->assertSame('wa1', $message->external_id);
+        $data = ['device_id' => $this->device->id, 'message_id' => 'wa1', 'status' => 'read'];
+        $this->postJson('/api/internal/messages/status', $data)->assertForbidden();
+        $this->withHeader('X-Internal-Secret', config('services.whatsapp_node.secret'));
+        $this->postJson('/api/internal/messages/status', $data)->assertOk();
+        $data['status'] = 'delivered';
+        $this->postJson('/api/internal/messages/status', $data)->assertOk();
+        $this->assertSame('read', $message->refresh()->status);
+        $this->assertNotNull($message->read_at);
+        $this->assertNotNull($message->delivered_at);
+        $this->getJson('/inbox/sync?'.http_build_query(['phone' => $message->receiver_number, 'after_id' => $message->id]))
+            ->assertOk()->assertJsonCount(0, 'messages')
+            ->assertJsonPath('statuses.'.$message->id, 'read');
+        $newer = $this->trackedMessage('wa2');
+        $this->postJson('/api/internal/messages/receive', [
+            'device_id' => $this->device->id, 'sender' => '+6281234567891', 'message' => 'Sudah bayar',
+            'quoted_id' => 'wa1', 'message_id' => 'wa3',
+        ])->assertOk();
+        $this->assertTrue($message->refresh()->reply_quoted);
+        $this->assertNotNull($message->replied_at);
+        $this->assertNull($newer->refresh()->replied_at);
+    }
+
+    public function test_meta_status_failure_and_conversation_reply_are_tracked_separately(): void
+    {
+        $this->freezeTime();
+        Http::fake();
+        $this->device->update(['engine' => 'cloud_api', 'meta_phone_number_id' => '111']);
+        $sent = $this->trackedMessage('meta1');
+        $failed = $this->trackedMessage('meta2');
+        $value = [
+            'metadata' => ['phone_number_id' => '111'],
+            'statuses' => [
+                ['id' => 'meta2', 'status' => 'failed', 'errors' => [['title' => 'Nomor tidak aktif']]],
+                ['id' => 'meta1', 'status' => 'read'],
+            ],
+            'messages' => [['from' => '6281234567891', 'id' => 'incoming', 'type' => 'text', 'text' => ['body' => 'Terima kasih']]],
+        ];
+        $payload = ['entry' => [['changes' => [['field' => 'messages', 'value' => $value]]]]];
+        $this->postJson('/api/webhook/meta-whatsapp', $payload)->assertOk();
+        $this->assertSame('failed', $failed->refresh()->status);
+        $this->assertSame('Nomor tidak aktif', $failed->error_message);
+        $this->assertNull($failed->replied_at);
+        $this->assertSame('read', $sent->refresh()->status);
+        $this->assertNotNull($sent->replied_at);
+        $this->assertFalse($sent->reply_quoted);
+    }
+
+    public function test_message_log_filters_out_other_workspaces_and_inbound_messages(): void
+    {
+        $this->get('/message-log')->assertRedirect('/login');
+        $this->trackedMessage('mine');
+        $this->trackedMessage('in')->update(['direction' => 'inbound']);
+        $other = Workspace::create(['uuid' => (string) Str::uuid(), 'name' => 'Other', 'slug' => 'other']);
+        $this->trackedMessage('other')->update(['workspace_id' => $other->id, 'device_id' => null]);
+        $this->actingAs($this->user)->get('/message-log?state=unread&q=tagihan')
+            ->assertOk()->assertInertia(fn ($page) => $page->component('Inbox/Log', false)
+            ->where('counts.unread', 1)->where('messages.total', 1)
+            ->where('messages.data.0.category', 'unread')->where('messages.data.0.device.name', 'Gateway Utama')
+            ->missing('messages.data.0.device.meta_access_token'));
+    }
+
+    public function test_delayed_failure_updates_broadcast_counts_only_once(): void
+    {
+        Http::fake(['*/messages/send' => Http::response(['success' => true, 'status' => 'sent', 'message_id' => 'late'])]);
+        $this->actingAs($this->user)->post('/broadcast', $this->broadcastPayload('081234567890'))->assertSessionHasNoErrors();
+        $this->withHeader('X-Internal-Secret', config('services.whatsapp_node.secret'));
+        $receipt = ['device_id' => $this->device->id, 'message_id' => 'late', 'status' => 'failed'];
+        $this->postJson('/api/internal/messages/status', $receipt)->assertOk();
+        $this->postJson('/api/internal/messages/status', $receipt)->assertOk();
+
+        $campaign = Campaign::sole();
+        $this->assertSame('failed', $campaign->status);
+        $this->assertSame(1, $campaign->failed_count);
+        $this->assertSame(0, $campaign->sent_count);
+    }
+
+    public function test_unquoted_reply_after_a_day_does_not_count_as_a_response(): void
+    {
+        $this->freezeTime();
+        Http::fake();
+        $message = $this->trackedMessage('old');
+        $this->travel(25)->hours();
+        $this->withHeader('X-Internal-Secret', config('services.whatsapp_node.secret'))
+            ->postJson('/api/internal/messages/receive', [
+                'device_id' => $this->device->id, 'sender' => $message->receiver_number, 'message' => 'Halo',
+            ])->assertOk();
+        $this->assertNull($message->refresh()->replied_at);
+    }
+
     public function test_inbox_renders_and_can_send_live_chat_message(): void
     {
         $this->actingAs($this->user);
@@ -415,6 +528,97 @@ class EnterpriseFeaturesTest extends TestCase
 
         $res = $this->get("/subscriptions/invoice/{$payment->invoice_number}");
         $res->assertStatus(200);
+    }
+
+    private function broadcastPayload(string $numbers): array
+    {
+        return [
+            'name' => 'Pengumuman',
+            'device_id' => $this->device->id,
+            'message' => 'Halo {{nama}}, nomor {{ nomor }}',
+            'target_type' => 'manual',
+            'recipients_raw' => $numbers,
+            'min_delay' => 8,
+            'max_delay' => 8,
+            'schedule_option' => 'now',
+        ];
+    }
+
+    public function test_manual_broadcast_filters_blocked_and_duplicate_numbers_and_respects_delay(): void
+    {
+        $this->freezeTime();
+        Http::fake(['*/messages/send' => Http::response(['success' => true, 'status' => 'delivered'])]);
+        Contact::create(['workspace_id' => $this->workspace->id, 'name' => 'Budi', 'phone' => '+6281234567890']);
+        Contact::create(['workspace_id' => $this->workspace->id, 'name' => 'Ani', 'phone' => '+81234567891', 'is_blacklisted' => true]);
+
+        $this->actingAs($this->user)->post('/broadcast', $this->broadcastPayload(
+            '0812-3456-7890,+6281234567890,081234567891,081234567892'
+        ))->assertSessionHasNoErrors();
+
+        $campaign = Campaign::sole();
+        $this->assertSame(2, $campaign->total_recipients);
+        Http::assertSent(fn ($request) => $request['message'] === 'Halo Budi, nomor +6281234567890');
+        $this->travel(7)->seconds();
+        app(BroadcastDispatcher::class)->runDue();
+        Http::assertSentCount(1);
+        $this->travel(1)->second();
+        app(BroadcastDispatcher::class)->runDue();
+        app(BroadcastDispatcher::class)->runDue();
+        Http::assertSentCount(2);
+        $this->assertSame('completed', $campaign->refresh()->status);
+        $this->assertSame(2, $campaign->sent_count);
+        $this->assertSame(49998, $this->subscription->refresh()->remaining_message_quota);
+    }
+
+    public function test_invalid_manual_number_rejects_the_entire_list(): void
+    {
+        Http::fake();
+        $this->actingAs($this->user)->post('/broadcast', $this->broadcastPayload('081234567890,abc123'))
+            ->assertSessionHasErrors('recipients_raw');
+        $this->assertDatabaseCount('campaigns', 0);
+        Http::assertNothingSent();
+    }
+
+    public function test_scheduled_broadcast_checks_pause_blacklist_and_refunds_failed_delivery(): void
+    {
+        $this->freezeTime();
+        Http::fake(['*/messages/send' => Http::response(['success' => false], 503)]);
+        $payload = $this->broadcastPayload('081234567890,081234567891');
+        $payload['schedule_option'] = 'scheduled';
+        $payload['scheduled_at'] = now()->addMinute()->toDateTimeString();
+        $this->actingAs($this->user)->post('/broadcast', $payload)->assertSessionHasNoErrors();
+        $campaign = Campaign::sole();
+        $dispatcher = app(BroadcastDispatcher::class);
+        $dispatcher->runDue();
+        $this->post("/broadcast/{$campaign->id}/toggle-pause")->assertRedirect();
+        $this->travel(1)->minute();
+        $dispatcher->runDue();
+        Http::assertNothingSent();
+        Contact::create(['workspace_id' => $this->workspace->id, 'name' => 'Budi', 'phone' => '+6281234567890', 'is_blacklisted' => true]);
+        $this->post("/broadcast/{$campaign->id}/toggle-pause")->assertRedirect();
+        $dispatcher->runDue();
+        Http::assertNothingSent();
+        $this->travel(8)->seconds();
+        $dispatcher->runDue();
+        Http::assertSentCount(1);
+        $this->assertSame('failed', $campaign->refresh()->status);
+        $this->assertSame(2, $campaign->failed_count);
+        $this->assertSame(50000, $this->subscription->refresh()->remaining_message_quota);
+    }
+
+    public function test_broadcast_stops_charging_when_quota_runs_out_between_messages(): void
+    {
+        $this->freezeTime();
+        Http::fake(['*/messages/send' => Http::response(['success' => true, 'status' => 'sent'])]);
+        $this->actingAs($this->user)->post('/broadcast', $this->broadcastPayload('081234567890,081234567891'))
+            ->assertSessionHasNoErrors();
+        $this->subscription->update(['remaining_message_quota' => 0]);
+        $this->travel(8)->seconds();
+        app(BroadcastDispatcher::class)->runDue();
+
+        Http::assertSentCount(1);
+        $this->assertSame('partially_delivered', Campaign::sole()->status);
+        $this->assertSame(0, $this->subscription->refresh()->remaining_message_quota);
     }
 
     public function test_broadcast_with_direct_pdf_upload(): void

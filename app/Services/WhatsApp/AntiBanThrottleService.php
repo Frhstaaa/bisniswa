@@ -9,10 +9,10 @@ class AntiBanThrottleService
      */
     public function resolveSpintax(string $text): string
     {
-        return preg_replace_callback('/\{(((?>[^{}]+)|(?R))*)\}/x', function ($matches) {
+        return preg_replace_callback('/\{\{[^{}]+\}\}(*SKIP)(*F)|\{([^{}]*\|[^{}]*)\}/', function ($matches) {
             $parts = explode('|', $matches[1]);
 
-            return $this->resolveSpintax($parts[array_rand($parts)]);
+            return $parts[array_rand($parts)];
         }, $text);
     }
 
@@ -29,10 +29,10 @@ class AntiBanThrottleService
      */
     public function replacePlaceholders(string $text, array $variables): string
     {
-        foreach ($variables as $key => $value) {
-            $text = str_replace(["{{$key}}", "{{ $key }}"], (string) $value, $text);
-        }
+        return preg_replace_callback('/\{\{([^{}]+)\}\}/', static function (array $matches) use ($variables): string {
+            $value = $variables[trim($matches[1])] ?? null;
 
-        return $text;
+            return is_scalar($value) ? (string) $value : $matches[0];
+        }, $text);
     }
 }

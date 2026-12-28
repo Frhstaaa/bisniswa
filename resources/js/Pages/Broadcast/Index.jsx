@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { Head, router, Link } from '@inertiajs/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import AppLayout from '../../Layouts/AppLayout';
@@ -22,7 +22,7 @@ import { Button } from '../../Components/ui/button';
 import CountUp from '../../Components/ui/CountUp';
 import { TableRowSkeleton } from '../../Components/ui/skeleton';
 
-export default function BroadcastIndex({ workspace, devices, campaigns, groups = [], subscription }) {
+export default function BroadcastIndex({ workspace, devices, campaigns, groups = [], subscription, errors = {} }) {
     const [name, setName] = useState('Campaign Pengumuman Akademik Semester Baru');
     const [deviceId, setDeviceId] = useState(devices && devices[0] ? devices[0].id : '');
     const [targetType, setTargetType] = useState('manual'); // 'manual' | 'group'
@@ -30,9 +30,7 @@ export default function BroadcastIndex({ workspace, devices, campaigns, groups =
     const [message, setMessage] = useState(
         '{Halo|Hai|Selamat siang} Kak {{nama}},\n\nKami menginfokan jadwal registrasi dan pengumuman akademik terbaru!\nInformasi lengkap silakan akses portal.\n\nLayanan resmi SAPA.'
     );
-    const [recipientsRaw, setRecipientsRaw] = useState(
-        '+6281234567890\n+6281987654321\n+6285223491823'
-    );
+    const [recipientsRaw, setRecipientsRaw] = useState('');
     const [mediaSource, setMediaSource] = useState('upload'); // 'upload' | 'url'
     const [mediaFile, setMediaFile] = useState(null);
     const [mediaPreview, setMediaPreview] = useState(null);
@@ -47,6 +45,17 @@ export default function BroadcastIndex({ workspace, devices, campaigns, groups =
     const [scheduledAt, setScheduledAt] = useState('');
     const [previewText, setPreviewText] = useState('');
     const [processing, setProcessing] = useState(false);
+
+    const hasScheduledCampaigns = campaigns.some(campaign => campaign.status === 'scheduled');
+    useEffect(() => {
+        if (!hasScheduledCampaigns) return;
+
+        const timer = window.setInterval(() => {
+            if (!document.hidden) router.reload({ only: ['campaigns', 'subscription'] });
+        }, 10000);
+
+        return () => window.clearInterval(timer);
+    }, [hasScheduledCampaigns]);
 
     const handleFileSelect = (file) => {
         if (!file) return;
@@ -84,15 +93,15 @@ export default function BroadcastIndex({ workspace, devices, campaigns, groups =
         }
     };
 
-    const generatePreview = () => {
-        const resolved = message
-            .replace(/\{([^{}]+)\}/g, (_, group) => {
-                const choices = group.split('|');
-                return choices[Math.floor(Math.random() * choices.length)];
-            })
-            .replace(/\{\{nama\}\}/g, 'Budi Santoso');
-        setPreviewText(resolved);
-    };
+    const renderPreview = (randomize = false) => message
+        .replace(/\{([^{}]*\|[^{}]*)\}/g, (_, group) => {
+            const choices = group.split('|');
+            return choices[randomize ? Math.floor(Math.random() * choices.length) : 0];
+        })
+        .replace(/\{\{\s*nama\s*\}\}/g, 'Budi Santoso')
+        .replace(/\{\{\s*nomor\s*\}\}/g, '+6281234567890');
+
+    const generatePreview = () => setPreviewText(renderPreview(true));
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -195,6 +204,9 @@ export default function BroadcastIndex({ workspace, devices, campaigns, groups =
                     </div>
 
                     <div className="p-6">
+                        {Object.values(errors).map((error, index) => (
+                            <p key={index} role="alert" className="text-sm text-red-700">{error}</p>
+                        ))}
                         <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                             {/* Left Column: Form Settings */}
                             <div className="flex flex-col gap-4 text-xs">
@@ -301,16 +313,7 @@ export default function BroadcastIndex({ workspace, devices, campaigns, groups =
                                     <div>
                                         <div className="flex justify-between items-center mb-1.5">
                                             <label className="font-semibold text-[#595959]">Daftar Nomor Penerima</label>
-                                            <div className="flex items-center gap-2">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setRecipientsRaw('+6281234567890\n+6281987654321\n+6285223491823')}
-                                                    className="text-[11px] text-[#1677ff] font-semibold hover:underline cursor-pointer"
-                                                >
-                                                    + Gunakan Nomor Demo
-                                                </button>
-                                                <span className="text-[11px] text-[#8c8c8c]">| Baris baru</span>
-                                            </div>
+                                            <span>Pisahkan dengan koma atau baris baru</span>
                                         </div>
                                         <textarea
                                             rows="3"
@@ -528,7 +531,7 @@ export default function BroadcastIndex({ workspace, devices, campaigns, groups =
                                     <textarea
                                         rows="6"
                                         value={message}
-                                        onChange={(e) => setMessage(e.target.value)}
+                                        onChange={(e) => { setMessage(e.target.value); setPreviewText(''); }}
                                         className="w-full p-3 rounded-lg border border-[#d9d9d9] font-sans text-xs text-[#262626] focus:border-[#1677ff] focus:ring-2 focus:ring-[#1677ff]/10 focus:outline-none leading-relaxed"
                                         required
                                     />
@@ -604,7 +607,7 @@ export default function BroadcastIndex({ workspace, devices, campaigns, groups =
                                                 )}
 
                                                 <p className="whitespace-pre-wrap leading-relaxed text-[11px] text-[#262626]">
-                                                    {previewText || message.replace(/\{([^{}]+)\}/g, (_, group) => group.split('|')[0]).replace(/\{\{nama\}\}/g, 'Budi Santoso')}
+                                                    {previewText || renderPreview()}
                                                 </p>
                                                 <div className="text-right text-[9px] text-[#8c8c8c] flex items-center justify-end gap-1">
                                                     <span>{new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>
@@ -732,7 +735,10 @@ export default function BroadcastIndex({ workspace, devices, campaigns, groups =
                                                         : c.status === 'failed' ? 'bg-[#ff4d4f]'
                                                         : 'bg-[#faad14]'
                                                     }`} />
-                                                    {c.status === 'failed' ? 'Gagal' : c.status === 'partially_delivered' ? 'Sebagian' : c.status === 'completed' ? 'Selesai' : c.status}
+                                                    {c.status === 'failed' ? 'Gagal' : c.status === 'partially_delivered' ? 'Sebagian' : c.status === 'completed' ? 'Selesai'
+                                                        : c.status === 'paused' ? 'Dijeda'
+                                                        : c.status === 'scheduled' ? (c.sent_count + c.failed_count > 0 ? 'Berjalan' : 'Terjadwal')
+                                                        : c.status}
                                                 </span>
                                             </td>
                                             <td className="py-3.5 px-4 text-right">

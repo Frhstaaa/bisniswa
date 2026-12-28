@@ -7,6 +7,7 @@ use App\Models\Contact;
 use App\Models\Device;
 use App\Models\Message;
 use App\Services\AutoReplyService;
+use App\Services\WhatsApp\MessageTracker;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,7 +17,8 @@ use Illuminate\Support\Facades\Log;
 class MetaWebhookController extends Controller
 {
     public function __construct(
-        protected AutoReplyService $autoReplyService
+        protected AutoReplyService $autoReplyService,
+        private MessageTracker $tracker,
     ) {}
 
     /**
@@ -47,6 +49,11 @@ class MetaWebhookController extends Controller
      */
     public function handle(Request $request): JsonResponse
     {
+        $secret = config('services.meta.app_secret');
+        if ($secret && ! hash_equals('sha256='.hash_hmac('sha256', $request->getContent(), $secret), (string) $request->header('X-Hub-Signature-256'))) {
+            return response()->json(['error' => 'Forbidden'], 403);
+        }
+
         $payload = $request->all();
 
         if (empty($payload['entry'])) {
@@ -78,6 +85,13 @@ class MetaWebhookController extends Controller
                     Log::warning("Meta Webhook: No matching Device found for PhoneId {$phoneId}");
 
                     continue;
+                }
+
+                if ($phoneId && (string) $device->meta_phone_number_id === (string) $phoneId) {
+                    foreach ($value['statuses'] ?? [] as $receipt) {
+                        $this->tracker->receipt($device, $receipt['id'] ?? '', $receipt['status'] ?? '',
+                            $receipt['errors'][0]['title'] ?? null, (int) ($receipt['timestamp'] ?? 0));
+                    }
                 }
 
                 // Extract contact pushName/profile name
@@ -136,17 +150,24 @@ class MetaWebhookController extends Controller
 
         $workspaceId = $device->workspace_id;
 
+        if (! empty($msg['id']) && Message::where('device_id', $device->id)->where('direction', 'inbound')->where('external_id', $msg['id'])->exists()) {
+            return;
+        }
+
         // Save message to inbox
         $message = Message::create([
             'workspace_id' => $workspaceId,
             'device_id' => $device->id,
             'direction' => 'inbound',
+            'external_id' => $msg['id'] ?? null,
             'receiver_number' => $sender,
             'message_type' => $type,
             'content' => $body,
             'status' => 'delivered',
             'sent_at' => Carbon::now(),
         ]);
+
+        $this->tracker->reply($message, $msg['context']['id'] ?? null, (int) ($msg['timestamp'] ?? 0));
 
         // Auto-save contact with profile name
         $contactData = ['workspace_id' => $workspaceId, 'phone' => $sender];

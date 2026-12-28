@@ -11,7 +11,6 @@ use App\Models\Workspace;
 use App\Rules\SafePublicUrlRule;
 use App\Services\WhatsApp\WhatsAppGatewayService;
 use App\Traits\HasWorkspaceContext;
-use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -249,13 +248,13 @@ class InboxController extends Controller
             : (Device::where('workspace_id', $workspace->id)->where('status', 'connected')->first()
                 ?? Device::where('workspace_id', $workspace->id)->first());
 
-        $dispatchStatus = 'delivered';
-        $errorMessage = null;
+        $dispatchStatus = 'sent';
+        $errorMessage = $device ? null : 'Perangkat tidak tersedia.';
 
         if ($device) {
             $dispatch = $this->gateway->sendMessage($device, $normalizedPhone, $validated['message'], $validated['media_url'] ?? null);
-            $dispatchStatus = $dispatch['status'] ?? 'delivered';
-            if (isset($dispatch['success']) && ! $dispatch['success']) {
+            $dispatchStatus = $dispatch['status'] ?? 'sent';
+            if ($dispatchStatus === 'failed' || ! ($dispatch['success'] ?? true)) {
                 $errorMessage = $dispatch['error'] ?? 'Pengiriman pesan WhatsApp gagal.';
             }
         }
@@ -270,7 +269,10 @@ class InboxController extends Controller
             'content' => $validated['message'],
             'media_url' => $validated['media_url'] ?? null,
             'status' => $errorMessage ? 'failed' : $dispatchStatus,
-            'sent_at' => Carbon::now(),
+            'external_id' => $dispatch['message_id'] ?? null,
+            'error_message' => $errorMessage,
+            'failed_at' => $errorMessage ? now() : null,
+            'sent_at' => $errorMessage ? null : now(),
         ]);
 
         // Deduct subscription message quota if subscription exists
@@ -314,16 +316,20 @@ class InboxController extends Controller
         $afterId = $request->query('after_id');
 
         $newMessages = [];
+        $statuses = [];
         if ($phone) {
             $variants = $this->normalizePhoneVariants($phone);
             $query = Message::where('workspace_id', $workspace->id)
                 ->whereIn('receiver_number', $variants);
 
             if ($afterId) {
+                $statuses = (clone $query)->where('direction', 'outbound')
+                    ->where('id', '<=', (int) $afterId)
+                    ->latest('id')->limit(200)->pluck('status', 'id');
                 $query->where('id', '>', (int) $afterId);
             }
 
-            $newMessages = $query->orderBy('created_at', 'asc')
+            $newMessages = $query->oldest('id')
                 ->limit(100)
                 ->get()
                 ->map(fn ($m) => [
@@ -344,6 +350,7 @@ class InboxController extends Controller
         return response()->json([
             'success' => true,
             'messages' => $newMessages,
+            'statuses' => $statuses,
             'conversations' => $conversations,
             'remaining_quota' => $subscription?->remaining_message_quota,
         ]);

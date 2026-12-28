@@ -23,6 +23,7 @@ Route::prefix('v1')->middleware('throttle:60,1')->group(function () {
 // Internal Microservice Webhooks (Protected by X-Internal-Secret)
 Route::prefix('internal')->group(function () {
     Route::post('/devices/webhook', [InternalGatewayWebhookController::class, 'deviceStatusWebhook']);
+    Route::post('/messages/status', [InternalGatewayWebhookController::class, 'messageStatus']);
     Route::post('/messages/receive', [InternalGatewayWebhookController::class, 'receiveMessageWebhook']);
     Route::post('/messages/inbound', [InternalGatewayWebhookController::class, 'receiveMessageWebhook']);
 });

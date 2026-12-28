@@ -119,6 +119,7 @@ export default function AppLayout({ children, title }) {
                 { label: 'Manajemen Gateway', href: '/devices', icon: Smartphone, active: url.startsWith('/devices') },
                 { label: 'Kampanye Broadcast', href: '/broadcast', icon: Send, active: url.startsWith('/broadcast') },
                 { label: 'Live Chat & Inbox', href: '/inbox', icon: MessageSquare, active: url.startsWith('/inbox') },
+                { label: 'Log Pesan', href: '/message-log', icon: Receipt, active: url.startsWith('/message-log') },
                 { label: 'Database Kontak CRM', href: '/contacts', icon: Users, active: url.startsWith('/contacts') },
                 { label: 'Otomasi & Asisten AI', href: '/auto-reply', icon: Sparkles, active: url.startsWith('/auto-reply'), badge: 'AI' },
             ],
@@ -192,6 +193,7 @@ export default function AppLayout({ children, title }) {
             if (url.startsWith('/devices')) return { category: 'Operasional', page: 'Manajemen Gateway' };
             if (url.startsWith('/broadcast')) return { category: 'Komunikasi', page: 'Kampanye Broadcast' };
             if (url.startsWith('/inbox')) return { category: 'Komunikasi', page: 'Live Chat & Inbox' };
+            if (url.startsWith('/message-log')) return { category: 'Komunikasi', page: 'Log Pesan' };
             if (url.startsWith('/contacts')) return { category: 'Database', page: 'Database Kontak CRM' };
             if (url.startsWith('/auto-reply')) return { category: 'Otomasi', page: 'Otomasi & Asisten AI' };
             if (url.startsWith('/api-access')) return { category: 'Developer', page: 'Kredensial API & Webhook' };

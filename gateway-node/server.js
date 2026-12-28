@@ -573,7 +573,39 @@ async function initBaileysSession(deviceId, workspaceId = null) {
         }
     });
 
-    // Inbound messages handler
+    const receipt = proto.WebMessageInfo.Status;
+    const receiptStatuses = new Map([
+        [receipt.ERROR, 'failed'],
+        [receipt.DELIVERY_ACK, 'delivered'],
+        [receipt.READ, 'read'],
+        [receipt.PLAYED, 'read'],
+    ]);
+    sock.ev.on('messages.update', async (updates) => {
+        for (const { key, update } of updates) {
+            const status = receiptStatuses.get(update.status);
+            if (!key?.fromMe || !key.id || !status) continue;
+
+            // A receipt may arrive before Laravel commits the send response.
+            for (const delay of [0, 500, 2000]) {
+                if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+                try {
+                    await axios.post(`${LARAVEL_URL}/api/internal/messages/status`, {
+                        device_id: deviceId,
+                        message_id: key.id,
+                        status,
+                        error: status === 'failed' ? update.messageStubParameters?.join(' ') : null,
+                    }, { headers: { 'X-Internal-Secret': INTERNAL_SECRET }, timeout: 5000 });
+                    break;
+                } catch (err) {
+                    if (err.response?.status === 403 || delay === 2000) {
+                        console.warn('[Message status]', err.message);
+                        break;
+                    }
+                }
+            }
+        }
+    });
+
     sock.ev.on('messages.upsert', async ({ messages, type }) => {
         // Cache messages for Signal protocol retry requests (preventing "Menunggu pesan ini...")
         for (const msg of messages) {
@@ -706,6 +738,10 @@ async function initBaileysSession(deviceId, workspaceId = null) {
                     device_id: deviceId,
                     workspace_id: sessionData.workspaceId,
                     sender: resolvedPhone,
+                    message_id: msgId,
+                    quoted_id: Object.values(unwrappedMsg).find(part => part?.contextInfo?.stanzaId)?.contextInfo.stanzaId,
+                    is_group: remoteJid.endsWith('@g.us'),
+                    sent_timestamp: Number(msg.messageTimestamp) || null,
                     sender_name: pushName,
                     message: bodyText,
                     media_url: mediaUrl,
@@ -1024,7 +1060,7 @@ app.post('/messages/send', async (req, res) => {
                 success: true,
                 message_id: fallbackMessageId,
                 engine_used: 'baileys (simulated)',
-                status: 'delivered',
+                status: 'simulated',
             });
         }
 
@@ -1173,7 +1209,7 @@ app.post('/messages/send', async (req, res) => {
                 success: true,
                 message_id: realId,
                 engine_used: 'baileys',
-                status: 'delivered',
+                status: 'sent',
             });
         } catch (sendErr) {
             console.error(`[Baileys Send Error] Dispatch error for ${jid}: ${sendErr.message}`, sendErr.stack);

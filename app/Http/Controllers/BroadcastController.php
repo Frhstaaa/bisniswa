@@ -10,11 +10,12 @@ use App\Models\Message;
 use App\Models\Subscription;
 use App\Rules\SafePublicUrlRule;
 use App\Services\WhatsApp\AntiBanThrottleService;
-use App\Services\WhatsApp\WhatsAppGatewayService;
+use App\Services\WhatsApp\BroadcastDispatcher;
 use App\Traits\HasWorkspaceContext;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -27,7 +28,7 @@ class BroadcastController extends Controller
 
     public function __construct(
         protected AntiBanThrottleService $throttleService,
-        protected WhatsAppGatewayService $gatewayService
+        protected BroadcastDispatcher $dispatcher
     ) {}
 
     public function index(Request $request): Response
@@ -115,28 +116,52 @@ class BroadcastController extends Controller
                 ];
             }
         } else {
-            $numbers = array_filter(array_map('trim', preg_split('/[\r\n,]+/', (string) ($validated['recipients_raw'] ?? ''))));
-            foreach ($numbers as $num) {
-                $raw = preg_replace('/[^0-9]/', '', $num);
+            $contactNumbers = [];
+            foreach (preg_split('/[\r\n,]+/', $validated['recipients_raw']) as $number) {
+                $number = trim($number);
+                if ($number === '') {
+                    continue;
+                }
+                $raw = preg_replace('/[\s-]/', '', $number);
+                if (! preg_match('/^\+?[0-9]{8,15}$/D', $raw)) {
+                    return back()->withErrors(['recipients_raw' => 'Gunakan nomor WhatsApp yang valid (8–15 digit).']);
+                }
+
+                $raw = ltrim($raw, '+');
                 if (str_starts_with($raw, '0')) {
                     $raw = '62'.substr($raw, 1);
                 } elseif (! str_starts_with($raw, '62') && strlen($raw) <= 12) {
                     $raw = '62'.$raw;
                 }
-                $normalized = '+'.$raw;
+                if (strlen($raw) > 15 || str_starts_with($raw, '620')) {
+                    return back()->withErrors(['recipients_raw' => 'Format nomor WhatsApp tidak valid.']);
+                }
+                $phone = '+'.$raw;
+                foreach (BroadcastDispatcher::contactNumbers($phone) as $alias) {
+                    $contactNumbers[$alias] = $phone;
+                }
+                $recipients[$phone] = ['phone' => $phone, 'name' => 'Pelanggan '.substr($phone, -4), 'custom' => []];
+            }
 
-                $recipients[] = [
-                    'phone' => $normalized,
-                    'name' => 'Pelanggan '.substr($normalized, -4),
-                    'custom' => [],
-                ];
+            $contacts = Contact::where('workspace_id', $workspace->id)->whereIn('phone', array_keys($contactNumbers))->get();
+            foreach ($contacts as $contact) {
+                $phone = $contactNumbers[$contact->phone];
+                if (! isset($recipients[$phone])) {
+                    continue;
+                }
+                if ($contact->is_blacklisted) {
+                    unset($recipients[$phone]);
+                } else {
+                    $recipients[$phone]['name'] = $contact->name;
+                    $recipients[$phone]['custom'] = $contact->custom_fields ?? [];
+                }
             }
         }
 
         $totalRecipients = count($recipients);
 
         if ($totalRecipients === 0) {
-            return redirect()->back()->withErrors(['recipients_raw' => 'Minimal 1 nomor penerima atau 1 grup berisi kontak harus dipilih.']);
+            return redirect()->back()->withErrors(['recipients_raw' => 'Pilih minimal satu penerima yang tidak diblokir.']);
         }
 
         if ($subscription && $subscription->remaining_message_quota < $totalRecipients) {
@@ -177,108 +202,64 @@ class BroadcastController extends Controller
         $isScheduled = ($validated['schedule_option'] === 'scheduled' && ! empty($validated['scheduled_at']));
         $scheduleTime = $isScheduled ? Carbon::parse($validated['scheduled_at']) : Carbon::now();
 
-        $campaign = Campaign::create([
-            'workspace_id' => $workspace->id,
-            'device_id' => $validated['device_id'],
-            'name' => $validated['name'],
-            'message' => $validated['message'],
-            'media_url' => $mediaUrl,
-            'total_recipients' => $totalRecipients,
-            'sent_count' => 0,
-            'failed_count' => 0,
-            'min_delay_seconds' => $validated['min_delay'],
-            'max_delay_seconds' => $validated['max_delay'],
-            'status' => $isScheduled ? 'scheduled' : 'processing',
-            'scheduled_at' => $scheduleTime,
-            'completed_at' => null,
-        ]);
-
-        $sentCount = 0;
-        $failedCount = 0;
-        $lastError = null;
-
-        // Create individual queued/delivered messages with spintax randomized
-        foreach ($recipients as $recipient) {
-            $personalized = $this->throttleService->resolveSpintax($validated['message']);
-            $placeholders = array_merge([
-                'nama' => $recipient['name'],
-                'nomor' => $recipient['phone'],
-            ], $recipient['custom']);
-
-            $personalized = $this->throttleService->replacePlaceholders($personalized, $placeholders);
-
-            $device = Device::where('workspace_id', $workspace->id)->find($validated['device_id']);
-            $dispatchStatus = $isScheduled ? 'queued' : 'delivered';
-            $errorMessage = null;
-
-            if (! $isScheduled && $device) {
-                $dispatch = $this->gatewayService->sendMessage(
-                    $device,
-                    $recipient['phone'],
-                    $personalized,
-                    $mediaUrl,
-                    ['media_filename' => $mediaFilename]
-                );
-                $dispatchStatus = $dispatch['status'] ?? 'delivered';
-                if ($dispatchStatus === 'failed') {
-                    $failedCount++;
-                    $errorMessage = $dispatch['error'] ?? 'Pengiriman gagal dari server WhatsApp.';
-                    $lastError = $errorMessage;
-                } else {
-                    $sentCount++;
-                }
-            }
-
-            Message::create([
+        $campaign = DB::transaction(function () use ($workspace, $validated, $mediaUrl, $totalRecipients, $scheduleTime, $recipients, $isDoc): Campaign {
+            $campaign = Campaign::create([
                 'workspace_id' => $workspace->id,
                 'device_id' => $validated['device_id'],
-                'campaign_id' => $campaign->id,
-                'direction' => 'outbound',
-                'receiver_number' => $recipient['phone'],
-                'message_type' => ! empty($mediaUrl) ? ($isDoc ? 'document' : 'media') : 'text',
-                'content' => $personalized,
+                'name' => $validated['name'],
+                'message' => $validated['message'],
                 'media_url' => $mediaUrl,
-                'status' => $dispatchStatus,
-                'error_message' => $errorMessage,
-                'scheduled_at' => $isScheduled ? $scheduleTime : null,
-                'sent_at' => ($isScheduled || $dispatchStatus === 'failed') ? null : Carbon::now(),
-            ]);
-        }
-
-        if ($isScheduled) {
-            $campaign->update([
-                'status' => 'scheduled',
+                'total_recipients' => $totalRecipients,
                 'sent_count' => 0,
                 'failed_count' => 0,
+                'min_delay_seconds' => $validated['min_delay'],
+                'max_delay_seconds' => $validated['max_delay'],
+                'status' => 'scheduled',
+                'scheduled_at' => $scheduleTime,
+                'completed_at' => null,
             ]);
 
-            return redirect()->back()->with('success', "Kampanye broadcast '{$campaign->name}' dijadwalkan untuk dikirim pada {$scheduleTime->format('d M Y, H:i')} WIB.");
+            $first = true;
+            foreach ($recipients as $recipient) {
+                $personalized = $this->throttleService->resolveSpintax($validated['message']);
+                $placeholders = array_merge([
+                    'nama' => $recipient['name'],
+                    'nomor' => $recipient['phone'],
+                ], $recipient['custom']);
+
+                $personalized = $this->throttleService->replacePlaceholders($personalized, $placeholders);
+
+                Message::create([
+                    'workspace_id' => $workspace->id,
+                    'device_id' => $validated['device_id'],
+                    'campaign_id' => $campaign->id,
+                    'direction' => 'outbound',
+                    'receiver_number' => $recipient['phone'],
+                    'message_type' => ! empty($mediaUrl) ? ($isDoc ? 'document' : 'media') : 'text',
+                    'content' => $personalized,
+                    'media_url' => $mediaUrl,
+                    'status' => 'queued',
+                    'scheduled_at' => $first ? $scheduleTime : null,
+                ]);
+                $first = false;
+            }
+
+            return $campaign;
+        });
+
+        if ($isScheduled) {
+            return back()->with('success', "Kampanye '{$campaign->name}' dijadwalkan pada {$scheduleTime->format('d M Y, H:i')} WIB untuk {$totalRecipients} penerima.");
         }
 
-        $campaignStatus = ($failedCount === $totalRecipients)
-            ? 'failed'
-            : (($failedCount > 0) ? 'partially_delivered' : 'completed');
-
-        $campaign->update([
-            'status' => $campaignStatus,
-            'sent_count' => $sentCount,
-            'failed_count' => $failedCount,
-            'completed_at' => Carbon::now(),
-        ]);
-
-        if ($subscription && $sentCount > 0) {
-            $subscription->decrement('remaining_message_quota', $sentCount);
+        $this->dispatcher->sendNext($campaign, $mediaFilename);
+        $campaign->refresh();
+        if ($campaign->status === 'failed') {
+            return back()->with('error', $campaign->messages()->first()->error_message);
         }
 
-        if ($failedCount === $totalRecipients) {
-            return redirect()->back()->with('error', "Pesan broadcast tidak terkirim ({$failedCount} gagal). Alasan: {$lastError}. Pastikan perangkat WhatsApp telah dipindai QR dan service Gateway (Port 3001) aktif.");
-        }
-
-        if ($failedCount > 0) {
-            return redirect()->back()->with('warning', "Kampanye broadcast selesai sebagian: {$sentCount} terkirim, {$failedCount} gagal. Kendala: {$lastError}");
-        }
-
-        return redirect()->back()->with('success', "Kampanye broadcast '{$campaign->name}' berhasil diproses dan dikirim ke {$sentCount} nomor.");
+        return back()->with('success', $campaign->status === 'completed'
+            ? "Kampanye '{$campaign->name}' berhasil dikirim."
+            : "Kampanye '{$campaign->name}' sedang diproses untuk {$totalRecipients} penerima.");
     }
 
     public function togglePause(Request $request, int $id): RedirectResponse

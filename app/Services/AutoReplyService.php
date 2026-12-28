@@ -305,7 +305,7 @@ class AutoReplyService
 
         // Dispatch outbound reply via WhatsApp Gateway
         $sendResult = $this->gatewayService->sendMessage($device, $sender, $replyMessage, $mediaUrl, $replyOptions);
-        $status = ($sendResult['success'] ?? false) ? 'delivered' : ($sendResult['status'] ?? 'delivered');
+        $status = ($sendResult['success'] ?? false) ? ($sendResult['status'] ?? 'sent') : 'failed';
 
         // Store outbound message into messages table (Live Chat & Analytics)
         $outbound = Message::create([
@@ -317,7 +317,10 @@ class AutoReplyService
             'content' => $replyMessage,
             'media_url' => $mediaUrl,
             'status' => $status,
-            'sent_at' => Carbon::now(),
+            'external_id' => $sendResult['message_id'] ?? null,
+            'error_message' => $status === 'failed' ? ($sendResult['error'] ?? 'Pengiriman gagal.') : null,
+            'failed_at' => $status === 'failed' ? now() : null,
+            'sent_at' => $status === 'failed' ? null : now(),
         ]);
 
         return [
