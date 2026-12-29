@@ -85,9 +85,12 @@ class PasswordResetController extends Controller
             session()->flash('preview_url', $resetUrl);
         }
 
-        // WhatsApp notification if user has registered phone number and a gateway device is connected
-        if (! empty($user->phone)) {
-            $connectedDevice = Device::where('status', 'connected')->first();
+        // WhatsApp notification via dedicated platform system device only (never another tenant's device)
+        $systemDeviceId = config('services.whatsapp_node.system_device_id');
+        if (! empty($user->phone) && ! empty($systemDeviceId)) {
+            $connectedDevice = Device::where('id', (int) $systemDeviceId)
+                ->where('status', 'connected')
+                ->first();
             if ($connectedDevice) {
                 try {
                     $waMessage = "🔐 *SAPA Security Alert*\n\nHalo *{$user->name}*,\n\nKami menerima permintaan pengaturan ulang kata sandi untuk akun Anda.\n\nSilakan klik tautan di bawah ini untuk membuat kata sandi baru:\n{$resetUrl}\n\n⏱️ *Penting:* Tautan berlaku 60 menit.\nJika Anda tidak mengajukan ini, abaikan pesan ini. Akun Anda tetap terlindungi.\n\n_Layanan Otentikasi Terenkripsi SAPA_";

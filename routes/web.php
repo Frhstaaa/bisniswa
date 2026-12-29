@@ -36,6 +36,8 @@ Route::redirect('/doc', '/docs', 301);
 Route::get('/harga', [LandingController::class, 'pricing'])->name('landing.pricing');
 Route::get('/paket-harga', [LandingController::class, 'pricing'])->name('landing.paket-harga');
 Route::get('/faq', [LandingController::class, 'faq'])->name('landing.faq');
+Route::get('/syarat-layanan', [LandingController::class, 'terms'])->name('landing.terms');
+Route::get('/kebijakan-privasi', [LandingController::class, 'privacy'])->name('landing.privacy');
 
 // Authentication
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');

@@ -418,7 +418,7 @@ export default function PublicLayout({
                                     <span>•</span>
                                     <span className="inline-flex items-center gap-1.5 text-slate-300">
                                         <Server className="w-3.5 h-3.5 text-[#1677ff]" />
-                                        <span>Alert Automation Engine 99.9% SLA</span>
+                                        <span>Alert Automation Engine 24/7</span>
                                     </span>
                                 </div>
                             </div>
@@ -500,8 +500,10 @@ export default function PublicLayout({
                         {/* Bottom Sub-Footer Bar */}
                         <div className="mt-10 pt-6 border-t border-blue-950/80 flex flex-col sm:flex-row items-center justify-between gap-3 text-slate-400 text-[11px]">
                             <p>© 2026 SAPA (Sistem Automisasi Pesan & Alert). Seluruh hak cipta dilindungi undang-undang.</p>
-                            <div className="flex items-center gap-4 text-slate-400">
-                                <span>Platform Otomasi Pesan & Alert Terpadu</span>
+                            <div className="flex flex-wrap items-center justify-center gap-4 text-slate-400">
+                                <Link href="/syarat-layanan" className="hover:text-[#1e50ff] transition-colors">Syarat &amp; Ketentuan</Link>
+                                <span>•</span>
+                                <Link href="/kebijakan-privasi" className="hover:text-[#1e50ff] transition-colors">Kebijakan Privasi (UU PDP)</Link>
                                 <span>•</span>
                                 <span className="text-[#1677ff] font-medium">Sistem Gateway Aktif</span>
                             </div>

@@ -21,6 +21,12 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        if (app()->isProduction()) {
+            $this->command?->warn('DatabaseSeeder dibatalkan di environment production demi keamanan akun default.');
+
+            return;
+        }
+
         // 1. Create Workspace
         $workspace = Workspace::firstOrCreate([
             'slug' => 'digital-sukses-mandiri',

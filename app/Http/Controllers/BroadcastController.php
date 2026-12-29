@@ -168,6 +168,23 @@ class BroadcastController extends Controller
             return redirect()->back()->withErrors(['recipients_raw' => "Sisa kuota pesan ({$subscription->remaining_message_quota}) tidak mencukupi untuk broadcast ({$totalRecipients} nomor)."]);
         }
 
+        $dailyLimit = $subscription?->plan?->limits['daily_broadcast_limit'] ?? null;
+        if ($dailyLimit !== null && (int) $dailyLimit > 0) {
+            $sentToday = Message::where('workspace_id', $workspace->id)
+                ->whereNotNull('campaign_id')
+                ->where('direction', 'outbound')
+                ->whereDate('created_at', Carbon::today())
+                ->count();
+
+            if (($sentToday + $totalRecipients) > (int) $dailyLimit) {
+                $remainingDaily = max(0, (int) $dailyLimit - $sentToday);
+
+                return redirect()->back()->withErrors([
+                    'recipients_raw' => "Batas broadcast harian paket Anda ({$dailyLimit} pesan/hari) tidak mencukupi. Sisa kuota hari ini: {$remainingDaily} pesan.",
+                ]);
+            }
+        }
+
         // Handle Unggah Media (Foto / Dokumen PDF) atau URL Eksternal
         $mediaUrl = $validated['media_url'] ?? null;
         $mediaFilename = null;

@@ -1,0 +1,22 @@
+[Unit]
+Description=SAPA WhatsApp Baileys Gateway (Node.js)
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/bisniswa/gateway-node
+Environment=NODE_ENV=production
+Environment=PORT=3001
+EnvironmentFile=-/var/www/bisniswa/.env
+ExecStart=/usr/bin/node /var/www/bisniswa/gateway-node/server.js
+Restart=always
+RestartSec=3s
+TimeoutStopSec=15s
+LimitNOFILE=65535
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

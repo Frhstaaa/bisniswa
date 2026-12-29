@@ -18,3 +18,7 @@ Schedule::call(fn () => app(BroadcastDispatcher::class)->runDue())
     ->name('broadcast:send-due')
     ->everySecond()
     ->withoutOverlapping(5);
+
+Schedule::command('subscriptions:check-expired')
+    ->dailyAt('00:15')
+    ->withoutOverlapping();

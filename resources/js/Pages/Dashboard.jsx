@@ -23,6 +23,8 @@ import {
     Lightbulb,
     ChevronRight,
     RefreshCw,
+    CheckCircle2,
+    Circle,
 } from 'lucide-react';
 import { Button } from '../Components/ui/button';
 import CountUp from '../Components/ui/CountUp';
@@ -366,6 +368,62 @@ export default function Dashboard({
                     </div>
                 </div>
 
+                {/* ================= 1B. ONBOARDING CHECKLIST (NEW WORKSPACE) ================= */}
+                {(devicesList.length === 0 || (stats?.sent_today === 0 && messagesList.length === 0)) && (
+                    <Card className="border-[#91caff] bg-[#f0f7ff]">
+                        <CardHeader className="pb-3">
+                            <CardTitle className="text-sm font-bold text-[#0f172a]">
+                                Langkah Cepat Memulai SAPA
+                            </CardTitle>
+                            <CardDescription className="text-xs text-[#475569]">
+                                Selesaikan 3 langkah berikut agar otomasi WhatsApp bisnis Anda siap berjalan.
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                                <Link
+                                    href="/devices"
+                                    className="flex items-start gap-2.5 rounded-lg border border-[#d6e4ff] bg-white p-3 transition-colors hover:border-[#1677ff]"
+                                >
+                                    {devicesList.some((d) => d.status === 'connected') ? (
+                                        <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#52c41a]" />
+                                    ) : (
+                                        <Circle className="mt-0.5 size-4 shrink-0 text-[#1677ff]" />
+                                    )}
+                                    <div className="min-w-0">
+                                        <div className="text-xs font-semibold text-[#0f172a]">1. Tautkan Perangkat WA</div>
+                                        <div className="text-[11px] text-[#64748b]">Pindai kode QR untuk menghubungkan nomor.</div>
+                                    </div>
+                                </Link>
+                                <Link
+                                    href="/auto-replies"
+                                    className="flex items-start gap-2.5 rounded-lg border border-[#d6e4ff] bg-white p-3 transition-colors hover:border-[#1677ff]"
+                                >
+                                    <Circle className="mt-0.5 size-4 shrink-0 text-[#1677ff]" />
+                                    <div className="min-w-0">
+                                        <div className="text-xs font-semibold text-[#0f172a]">2. Atur Auto-Reply / AI</div>
+                                        <div className="text-[11px] text-[#64748b]">Buat aturan balas otomatis atau menu layanan.</div>
+                                    </div>
+                                </Link>
+                                <Link
+                                    href="/inbox"
+                                    className="flex items-start gap-2.5 rounded-lg border border-[#d6e4ff] bg-white p-3 transition-colors hover:border-[#1677ff]"
+                                >
+                                    {messagesList.length > 0 ? (
+                                        <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-[#52c41a]" />
+                                    ) : (
+                                        <Circle className="mt-0.5 size-4 shrink-0 text-[#1677ff]" />
+                                    )}
+                                    <div className="min-w-0">
+                                        <div className="text-xs font-semibold text-[#0f172a]">3. Kirim Pesan Pertama</div>
+                                        <div className="text-[11px] text-[#64748b]">Uji pengiriman lewat Live Chat atau REST API.</div>
+                                    </div>
+                                </Link>
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
+
                 {/* ================= 2. SHADCN KPI STAT CARDS (ROW 1) ================= */}
                 <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
                     {/* Card 1 */}
@@ -707,7 +765,7 @@ export default function Dashboard({
                                             </span>
                                         </div>
                                         <p className="text-[11px] text-[#8c8c8c] leading-relaxed">
-                                            Engine enterprise berkinerja tinggi dengan enkripsi native instan &amp; bebas kendala &quot;Menunggu pesan ini&quot;.
+                                            Engine berkinerja tinggi dengan enkripsi Signal dan sinkronisasi sesi otomatis.
                                         </p>
                                         <Separator className="bg-[#f0f0f0]" />
                                         <div className="grid grid-cols-2 gap-2 text-[11px] text-[#595959]">
@@ -716,8 +774,8 @@ export default function Dashboard({
                                                 <span className="font-semibold text-[#262626]">FrankenPHP + Octane</span>
                                             </div>
                                             <div className="text-right">
-                                                <span className="text-[#8c8c8c] block text-[10px]">Stabilitas:</span>
-                                                <span className="font-mono font-bold text-[#1677ff]">99.9% Uptime</span>
+                                                <span className="text-[#8c8c8c] block text-[10px]">Status Engine:</span>
+                                                <span className="font-mono font-bold text-[#1677ff]">Monitoring 24/7</span>
                                             </div>
                                         </div>
                                     </div>

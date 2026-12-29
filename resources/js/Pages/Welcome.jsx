@@ -499,12 +499,12 @@ print(res.json())`,
                         <span className="hidden sm:inline text-slate-300">•</span>
                         <span className="inline-flex items-center gap-1.5 text-slate-700">
                             <Shield className="w-3.5 h-3.5 text-emerald-600" />
-                            <span>Proteksi Anti-Ban Teruji</span>
+                            <span>Proteksi Jeda Anti-Spam</span>
                         </span>
                         <span className="hidden sm:inline text-slate-300">•</span>
                         <span className="inline-flex items-center gap-1.5 text-slate-700">
                             <Lock className="w-3.5 h-3.5 text-blue-600" />
-                            <span>Bebas Error "Menunggu Pesan"</span>
+                            <span>Pemulihan Sesi Otomatis</span>
                         </span>
                     </motion.div>
 
@@ -618,13 +618,13 @@ print(res.json())`,
                         <div className="relative z-10 grid grid-cols-3 gap-2 sm:gap-6 max-w-3xl mx-auto">
                             <div className="rounded-xl sm:rounded-2xl p-2.5 sm:p-5 text-center bg-white/10 border border-white/20 backdrop-blur-md">
                                 <div className="text-base sm:text-3xl lg:text-4xl font-black text-white tracking-tight font-mono tabular-nums">
-                                    99.9%
+                                    24/7
                                 </div>
                                 <p className="text-[10px] sm:text-xs lg:text-sm font-bold text-blue-100 leading-tight mt-0.5">
-                                    SLA Uptime
+                                    Pemantauan Sesi
                                 </p>
                                 <p className="hidden sm:block text-[10px] text-blue-200/80 mt-0.5">
-                                    Engine aktif 24/7 non-stop
+                                    Rekoneksi otomatis gateway
                                 </p>
                             </div>
 
@@ -771,16 +771,16 @@ print(res.json())`,
                                 </div>
                             </div>
                             <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                                Menjalankan klien web enterprise resmi dalam sandbox terisolasi. Seluruh kunci enkripsi dikelola secara native, memastikan pesan terbaca instan dan sesi bertahan lama anti-ban.
+                                Menjalankan koneksi WebSocket WhatsApp dalam sesi terisolasi per perangkat. Kunci enkripsi disimpan lokal untuk membantu menjaga stabilitas pesan dan mengurangi risiko pemutusan sesi.
                             </p>
                             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs sm:text-sm space-y-2 text-slate-700">
                                 <div className="flex items-center gap-2">
                                     <Check className="w-4 h-4 text-[#1e50ff] shrink-0" />
-                                    <span>Bebas Status "Menunggu Pesan Ini"</span>
+                                    <span>Mitigasi Status "Menunggu Pesan Ini"</span>
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <Check className="w-4 h-4 text-[#1e50ff] shrink-0" />
-                                    <span>Sesi Awet & Proteksi Anti-Ban Teruji</span>
+                                    <span>Sesi Persisten &amp; Kontrol Jeda Anti-Spam</span>
                                 </div>
                             </div>
                         </div>

@@ -30,7 +30,7 @@ class LandingController extends Controller
     }
 
     /**
-     * Retrieve platform metrics and operational statistics.
+     * Retrieve platform metrics and operational statistics from real database counts.
      */
     protected function getPlatformStats(): array
     {
@@ -38,14 +38,18 @@ class LandingController extends Controller
             $totalDevices = Device::count();
             $connectedDevices = Device::where('status', 'connected')->count();
             $totalMessages = Message::count();
+            $sentMessages = Message::whereIn('status', ['sent', 'delivered', 'read'])->count();
+            $deliveryRate = $totalMessages > 0
+                ? number_format(($sentMessages / $totalMessages) * 100, 1).'%'
+                : 'Belum ada data';
 
             return [
-                'total_devices' => max(4140, $totalDevices + 4140),
-                'connected_devices' => max(3890, $connectedDevices + 3890),
-                'total_messages' => max(184200, $totalMessages + 184200),
-                'delivery_rate' => '99.4%',
-                'latency' => '42 ms',
-                'uptime' => '99.9%',
+                'total_devices' => $totalDevices,
+                'connected_devices' => $connectedDevices,
+                'total_messages' => $totalMessages,
+                'delivery_rate' => $deliveryRate,
+                'latency' => 'Real-time',
+                'uptime' => 'Dipantau',
             ];
         });
     }
@@ -128,6 +132,28 @@ class LandingController extends Controller
     }
 
     /**
+     * Dedicated Page: Syarat & Ketentuan Layanan + Kebijakan Anti-Spam.
+     */
+    public function terms(): Response
+    {
+        return Inertia::render('Landing/Terms', [
+            'plans' => $this->getCachedPlans(),
+            'stats' => $this->getPlatformStats(),
+        ]);
+    }
+
+    /**
+     * Dedicated Page: Kebijakan Privasi & Kepatuhan UU PDP.
+     */
+    public function privacy(): Response
+    {
+        return Inertia::render('Landing/Privacy', [
+            'plans' => $this->getCachedPlans(),
+            'stats' => $this->getPlatformStats(),
+        ]);
+    }
+
+    /**
      * Generate dynamic XML sitemap for search engines.
      */
     public function sitemap(): \Illuminate\Http\Response
@@ -143,6 +169,8 @@ class LandingController extends Controller
             ['url' => "{$baseUrl}/rest-api", 'priority' => '0.8', 'changefreq' => 'weekly', 'lastmod' => $today],
             ['url' => "{$baseUrl}/docs", 'priority' => '0.9', 'changefreq' => 'weekly', 'lastmod' => $today],
             ['url' => "{$baseUrl}/faq", 'priority' => '0.7', 'changefreq' => 'monthly', 'lastmod' => $today],
+            ['url' => "{$baseUrl}/syarat-layanan", 'priority' => '0.5', 'changefreq' => 'monthly', 'lastmod' => $today],
+            ['url' => "{$baseUrl}/kebijakan-privasi", 'priority' => '0.5', 'changefreq' => 'monthly', 'lastmod' => $today],
         ];
 
         $content = view('sitemap', compact('routes'))->render();

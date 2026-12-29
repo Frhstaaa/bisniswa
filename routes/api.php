@@ -13,7 +13,7 @@ Route::post('/check-email', [EmailValidationController::class, 'check'])->middle
 Route::get('/webhook/meta-whatsapp', [MetaWebhookController::class, 'verify']);
 Route::post('/webhook/meta-whatsapp', [MetaWebhookController::class, 'handle']);
 
-Route::prefix('v1')->middleware('throttle:60,1')->group(function () {
+Route::prefix('v1')->middleware('throttle:api-v1')->group(function () {
     Route::get('/quota', [MessageApiController::class, 'quota']);
     Route::get('/status', [MessageApiController::class, 'quota']);
     Route::post('/messages/send', [MessageApiController::class, 'send']);

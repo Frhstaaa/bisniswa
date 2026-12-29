@@ -39,12 +39,12 @@ class SecurityHeadersMiddleware
             ], 400);
         }
 
-        // Handle CORS Preflight for Client API Bridging
-        if ($request->is('api/*') && $request->isMethod('OPTIONS')) {
+        // Handle CORS Preflight for Client Public API Bridging (never expose CORS on /api/internal/*)
+        if ($request->is('api/*') && ! $request->is('api/internal/*') && $request->isMethod('OPTIONS')) {
             return response('', 200, [
                 'Access-Control-Allow-Origin' => '*',
                 'Access-Control-Allow-Methods' => 'GET, POST, PUT, DELETE, OPTIONS',
-                'Access-Control-Allow-Headers' => 'Authorization, Content-Type, Accept, X-Requested-With, Origin, X-Internal-Secret',
+                'Access-Control-Allow-Headers' => 'Authorization, Content-Type, Accept, X-Requested-With, Origin',
                 'Access-Control-Max-Age' => '86400',
             ]);
         }
@@ -73,11 +73,11 @@ class SecurityHeadersMiddleware
             'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
         );
 
-        // Apply CORS headers to API routes
-        if ($request->is('api/*')) {
+        // Apply CORS headers to public API routes only (exclude internal service-to-service routes)
+        if ($request->is('api/*') && ! $request->is('api/internal/*')) {
             $response->headers->set('Access-Control-Allow-Origin', '*');
             $response->headers->set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-            $response->headers->set('Access-Control-Allow-Headers', 'Authorization, Content-Type, Accept, X-Requested-With, Origin, X-Internal-Secret');
+            $response->headers->set('Access-Control-Allow-Headers', 'Authorization, Content-Type, Accept, X-Requested-With, Origin');
             $response->headers->set('Cross-Origin-Resource-Policy', 'cross-origin');
         } else {
             $response->headers->set('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
@@ -85,7 +85,9 @@ class SecurityHeadersMiddleware
         }
 
         // Content Security Policy (CSP) tailored for Inertia + Vite + Google Fonts + Lucide + WebSockets
-        $scriptSrc = "'self' 'unsafe-inline' 'unsafe-eval'";
+        $scriptSrc = app()->environment('local', 'testing')
+            ? "'self' 'unsafe-inline' 'unsafe-eval'"
+            : "'self' 'unsafe-inline'";
         $styleSrc = "'self' 'unsafe-inline' https://fonts.googleapis.com";
         $connectSrc = "'self' ws: wss: https:";
 

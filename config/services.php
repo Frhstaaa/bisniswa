@@ -42,6 +42,7 @@ return [
     'whatsapp_node' => [
         'url' => env('WHATSAPP_NODE_URL', 'http://127.0.0.1:3001'),
         'secret' => env('WHATSAPP_NODE_SECRET'),
+        'system_device_id' => env('WHATSAPP_SYSTEM_DEVICE_ID'),
     ],
 
 ];

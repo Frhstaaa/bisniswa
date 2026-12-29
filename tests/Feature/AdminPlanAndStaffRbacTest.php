@@ -9,6 +9,7 @@ use App\Models\Plan;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Services\PaymentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
@@ -457,7 +458,12 @@ class AdminPlanAndStaffRbacTest extends TestCase
         $this->assertNotNull($payment);
         $this->assertEquals(1000000, (int) $payment->amount);
         $this->assertEquals('annually', $payment->billing_cycle);
-        $this->assertEquals('paid', $payment->status);
+        $this->assertEquals('pending', $payment->status);
+
+        // Approve payment via PaymentService (simulating verified gateway / admin approval)
+        app(PaymentService::class)->approvePayment($payment, $this->superAdmin->id, 'Verifikasi pembayaran tahunan');
+
+        $this->assertEquals('paid', $payment->fresh()->status);
 
         // Verify subscription duration extended by ~365 days and 12x quota added
         $sub = Subscription::where('workspace_id', $this->workspace->id)->first();

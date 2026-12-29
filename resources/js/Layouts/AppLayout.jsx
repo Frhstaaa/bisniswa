@@ -471,7 +471,7 @@ export default function AppLayout({ children, title }) {
                         {/* SLA Indicator */}
                         <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-blue-200/80 bg-[#e6f4ff]/60 text-[11px] font-medium text-[#1677ff]">
                             <span className="w-1.5 h-1.5 rounded-full bg-[#1677ff] animate-pulse" />
-                            <span>Uptime <strong>99.9%</strong></span>
+                            <span>Gateway <strong>Aktif</strong></span>
                         </div>
 
                         {/* Mode Switcher Segmented Control */}

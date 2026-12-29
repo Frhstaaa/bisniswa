@@ -94,13 +94,27 @@ class ContactController extends Controller
 
         $customFields = $this->sanitizeCustomFields($validated['custom_fields'] ?? null);
 
+        $exists = Contact::where('workspace_id', $workspace->id)
+            ->where('phone', $phone)
+            ->exists();
+
+        if (! $exists) {
+            $maxContacts = $this->getMaxContactsLimit($workspace);
+            $currentContacts = Contact::where('workspace_id', $workspace->id)->count();
+            if ($maxContacts !== null && $currentContacts >= $maxContacts) {
+                return back()->withErrors([
+                    'phone' => "Batas maksimal kontak ({$maxContacts}) pada paket Anda telah tercapai. Hapus kontak lama atau upgrade paket.",
+                ]);
+            }
+        }
+
         Contact::updateOrCreate(
             [
                 'workspace_id' => $workspace->id,
                 'phone' => $phone,
             ],
             [
-                'group_id' => $validated['group_id'] ?: null,
+                'group_id' => $validated['group_id'] ?? null,
                 'name' => trim($validated['name']),
                 'custom_fields' => $customFields,
             ]
@@ -152,7 +166,7 @@ class ContactController extends Controller
         $contact->update([
             'name' => trim($validated['name']),
             'phone' => $phone,
-            'group_id' => $validated['group_id'] ?: null,
+            'group_id' => $validated['group_id'] ?? null,
             'custom_fields' => $customFields,
         ]);
 
@@ -256,6 +270,9 @@ class ContactController extends Controller
 
         $lines = preg_split('/\r\n|\r|\n/', trim($request->input('csv_data')));
         $importedCount = 0;
+        $skippedLimitCount = 0;
+        $maxContacts = $this->getMaxContactsLimit($workspace);
+        $currentContacts = Contact::where('workspace_id', $workspace->id)->count();
 
         foreach ($lines as $line) {
             $line = trim($line);
@@ -292,6 +309,16 @@ class ContactController extends Controller
                 $phone = '+'.$phone;
             }
 
+            $exists = Contact::where('workspace_id', $workspace->id)
+                ->where('phone', $phone)
+                ->exists();
+
+            if (! $exists && $maxContacts !== null && $currentContacts >= $maxContacts) {
+                $skippedLimitCount++;
+
+                continue;
+            }
+
             Contact::updateOrCreate(
                 [
                     'workspace_id' => $workspace->id,
@@ -304,9 +331,27 @@ class ContactController extends Controller
                 ]
             );
 
+            if (! $exists) {
+                $currentContacts++;
+            }
+
             $importedCount++;
         }
 
+        if ($skippedLimitCount > 0) {
+            return back()->with('success', "Berhasil mengimpor {$importedCount} nomor kontak. {$skippedLimitCount} kontak dilewati karena batas paket ({$maxContacts}) telah tercapai.");
+        }
+
         return back()->with('success', "Berhasil mengimpor {$importedCount} nomor kontak.");
+    }
+
+    /**
+     * Get the workspace plan's maximum contacts limit, or null when unlimited.
+     */
+    protected function getMaxContactsLimit(mixed $workspace): ?int
+    {
+        $limit = $workspace?->subscription?->plan?->limits['max_contacts'] ?? null;
+
+        return $limit !== null && (int) $limit > 0 ? (int) $limit : null;
     }
 }

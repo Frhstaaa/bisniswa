@@ -1,24 +1,28 @@
 # SAPA
 
-SAPA — Sistem Automisasi Pesan & Alert.
+SAPA — **Sistem Automisasi Pesan & Alert**.
 
-Sistem otomasi pesan WhatsApp cerdas dengan dukungan Dual-Engine (Baileys WebSocket & whatsapp-web.js Chromium), Auto-Reply berbasis kata kunci (*keyword rules*), Menu Layanan Interaktif, Fallback Asisten AI Gemini, Kampanye Broadcast terjadwal, dan Shared Team Live Chat Inbox.
+Platform SaaS otomasi pesan WhatsApp multi-tenant berbasis **Pure Baileys WebSocket**, dilengkapi Auto-Reply berbasis kata kunci (*keyword rules*), Menu Layanan Interaktif, fallback asisten **Google Gemini 2.5 Flash**, kampanye broadcast terjadwal, Shared Team Live Chat Inbox, serta REST API & Webhook terisolasi.
 
 ---
 
 ## Fitur Utama
 
-- **Dual WhatsApp Engine**: Pilihan engine Baileys (cepat & ringan) atau whatsapp-web.js (native Chromium).
-- **Auto-Reply & Asisten AI Cerdas**:
+- **Pure Baileys WebSocket Gateway**: Ringan, cepat, dan hemat memori tanpa ketergantungan browser Chromium. Mendukung multi-device terisolasi, *message retry cache*, dan resolusi `@lid` otomatis.
+- **Auto-Reply & Asisten AI**:
   - Respon otomatis berbasis kata kunci (*exact*, *contains*, *starts_with*).
-  - Respon Menu Layanan Sambutan (*Greeting Menu*) format bernomor atau kotak.
-  - Sakelar Utama Global (*Master Toggle*) & Sakelar Status per-aturan (Aktif / Nonaktif).
-  - *Smart Fallback* dengan Google Gemini AI Flash 1.5.
+  - Menu Layanan Sambutan (*Greeting Menu*) interaktif.
+  - Sakelar Utama Global (*Master Toggle*) & status per-aturan.
+  - Fallback cerdas dengan **Google Gemini 2.5 Flash** (API key dikirim melalui header `x-goog-api-key`).
   - Simulator interaktif WhatsApp Bot di dashboard.
-- **Shared Live Chat & Inbox**: Kotak masuk tim terpusat dengan sinkronisasi pesan realtime tanpa refresh halaman.
-- **Kampanye Broadcast**: Pengiriman pesan massal berjadwal dengan penanganan jeda anti-blokir dan analitik pengiriman.
-- **Manajemen Kontak & CRM**: Pengelompokan kontak, import CSV, dan riwayat obrolan pelanggan.
-- **REST API & Webhooks**: Kredensial API Key untuk integrasi aplikasi eksternal dan webhook pesan masuk.
+- **Shared Live Chat & Inbox**: Kotak masuk tim terpusat dengan sinkronisasi pesan berkala.
+- **Kampanye Broadcast**: Pengiriman terjadwal dengan jeda anti-spam, spintax, dan penegakan kuota harian/bulanan sesuai paket.
+- **Manajemen Kontak & CRM**: Pengelompokan kontak, import CSV, dan pembatasan kapasitas sesuai paket (`max_contacts`).
+- **REST API & Webhooks**: Autentikasi Bearer token (hash SHA-256), rate limit dinamis per paket (`api_rate_limit_per_minute`), serta panduan bridging PDF.
+- **Keamanan & Kepatuhan**:
+  - Isolasi multi-tenant dan validasi `WHATSAPP_NODE_SECRET` wajib kuat di production.
+  - Halaman legal [Syarat & Ketentuan](/syarat-layanan) dan [Kebijakan Privasi (UU PDP)](/kebijakan-privasi).
+  - Command jadwal otomatis `subscriptions:check-expired` untuk transisi masa tenggang dan penangguhan langganan.
 
 ---
 
@@ -26,13 +30,12 @@ Sistem otomasi pesan WhatsApp cerdas dengan dukungan Dual-Engine (Baileys WebSoc
 
 - PHP >= 8.3
 - Node.js >= 20
-- PostgreSQL >= 15
-- Composer
-- NPM
+- PostgreSQL >= 15 (atau MySQL/MariaDB untuk produksi)
+- Composer & NPM
 
 ---
 
-## Panduan Instalasi
+## Panduan Instalasi Lokal
 
 1. **Clone Repository**:
    ```bash
@@ -40,19 +43,24 @@ Sistem otomasi pesan WhatsApp cerdas dengan dukungan Dual-Engine (Baileys WebSoc
    cd bisniswa
    ```
 
-2. **Setup PHP Dependencies & Environment**:
+2. **Setup Dependensi PHP & Environment**:
    ```bash
    composer install
    cp .env.example .env
    php artisan key:generate
    ```
+   Isi `WHATSAPP_NODE_SECRET` pada `.env` dengan string acak kuat:
+   ```bash
+   openssl rand -hex 32
+   ```
 
-3. **Setup Database & Migrations**:
+3. **Setup Database & Seeder (Development)**:
    ```bash
    php artisan migrate --seed
    ```
+   > Catatan: `DatabaseSeeder` otomatis diblokir pada environment `production` agar akun demo tidak pernah dibuat di server produksi.
 
-4. **Setup Node.js Gateway & Frontend**:
+4. **Setup Frontend & Node.js Gateway**:
    ```bash
    npm install
    npm run build
@@ -67,9 +75,20 @@ Sistem otomasi pesan WhatsApp cerdas dengan dukungan Dual-Engine (Baileys WebSoc
    # Terminal 1: Laravel Web Server
    php artisan serve --port=8001
 
-   # Terminal 2: WhatsApp Gateway Microservice
+   # Terminal 2: WhatsApp Baileys Gateway Microservice
    PORT=3001 node gateway-node/server.js
 
-   # Terminal 3: Queue Worker
+   # Terminal 3: Scheduler (broadcast terjadwal & cek kedaluwarsa langganan)
+   php artisan schedule:work
+
+   # Terminal 4: Queue Worker
    php artisan queue:work --tries=3
    ```
+
+---
+
+## Pengujian & Deployment Produksi
+
+- Jalankan style check: `vendor/bin/pint --test`
+- Jalankan pengujian: `php artisan test --compact`
+- Konfigurasi Supervisor dan Systemd untuk Octane, Baileys Gateway, dan Scheduler tersedia pada direktori [`deploy/`](deploy/).

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\ApiKey;
 use App\Repositories\Contracts\ClientRepositoryInterface;
 use App\Repositories\Contracts\DeviceRepositoryInterface;
 use App\Repositories\Contracts\MessageRepositoryInterface;
@@ -14,6 +15,9 @@ use App\Repositories\Eloquent\MessageRepository;
 use App\Repositories\Eloquent\PaymentRepository;
 use App\Repositories\Eloquent\SettingRepository;
 use App\Repositories\Eloquent\SubscriptionRepository;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 
@@ -38,6 +42,31 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(191);
+
+        RateLimiter::for('api-v1', function (Request $request): Limit {
+            $token = $request->bearerToken();
+            $limit = 60;
+            $key = 'ip:'.$request->ip();
+
+            if (! empty($token)) {
+                $keyHash = hash('sha256', $token);
+                $apiKey = ApiKey::with('workspace.subscription.plan')
+                    ->where('key_hash', $keyHash)
+                    ->first();
+
+                if ($apiKey) {
+                    $key = 'ws:'.$apiKey->workspace_id;
+                    $planLimit = $apiKey->workspace?->subscription?->plan?->limits['api_rate_limit_per_minute'] ?? null;
+                    if ($planLimit !== null && (int) $planLimit > 0) {
+                        $limit = (int) $planLimit;
+                    }
+                } else {
+                    $key = 'token:'.substr($keyHash, 0, 16);
+                }
+            }
+
+            return Limit::perMinute($limit)->by($key);
+        });
 
         if ($this->app->isProduction()) {
             $nodeSecret = (string) config('services.whatsapp_node.secret', '');

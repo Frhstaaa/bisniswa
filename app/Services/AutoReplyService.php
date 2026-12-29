@@ -615,6 +615,17 @@ class AutoReplyService
         }
 
         $masterEnabled = (bool) SystemSetting::get("auto_reply_master_enabled_{$workspaceId}", true);
+        if (! $masterEnabled) {
+            return [
+                'success' => true,
+                'source' => 'master_off',
+                'rule_name' => 'Auto-Reply Nonaktif (Master Toggle OFF)',
+                'keyword' => '-',
+                'reply' => 'Balasan otomatis saat ini sedang dinonaktifkan melalui Master Toggle.',
+                'media_url' => null,
+            ];
+        }
+
         $greetingEnabled = (bool) SystemSetting::get("greeting_menu_enabled_{$workspaceId}", true);
         $targetDeviceId = SystemSetting::get("greeting_menu_device_id_{$workspaceId}");
         $isDeviceEligible = empty($targetDeviceId) || ($device && (int) $targetDeviceId === $device->id);
@@ -798,10 +809,12 @@ class AutoReplyService
         // 1. Try real Google Gemini API call if key is provided
         if (! empty($apiKey)) {
             try {
-                $endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={$apiKey}";
+                $endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
                 $systemInstruction = "Petunjuk Sistem: {$enrichedContext}\nJawab pesan pengguna WhatsApp berikut dengan ringkas, ramah, dan solutif dalam Bahasa Indonesia:";
 
-                $response = Http::timeout(4)->post($endpoint, [
+                $response = Http::withHeaders([
+                    'x-goog-api-key' => $apiKey,
+                ])->timeout(4)->post($endpoint, [
                     'contents' => [
                         [
                             'role' => 'user',

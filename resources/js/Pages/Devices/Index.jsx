@@ -231,7 +231,7 @@ export default function DevicesIndex({ workspace, devices = [], subscription, pl
                             <CountUp to={connectedCount} /> <span className="text-sm font-normal text-[#8c8c8c] font-sans">Instance</span>
                         </div>
                         <p className="text-xs text-[#8c8c8c]">
-                            Engine Tunggal (WebSocket Native &amp; Anti-Ban)
+                            Engine Tunggal (WebSocket Native &amp; Jeda Anti-Spam)
                         </p>
                     </div>
 
@@ -243,10 +243,10 @@ export default function DevicesIndex({ workspace, devices = [], subscription, pl
                             <ShieldCheck className="size-4 text-[#722ed1]" />
                         </div>
                         <div className="text-2xl sm:text-3xl font-bold text-[#52c41a] tracking-tight font-mono mb-2">
-                            100% E2EE
+                            E2EE
                         </div>
                         <p className="text-xs text-[#8c8c8c]">
-                            Protokol Resmi UltraSync (Bebas Delay)
+                            Protokol Signal / WhatsApp WebSocket
                         </p>
                     </div>
                 </div>
