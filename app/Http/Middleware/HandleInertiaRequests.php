@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Admin;
 use App\Models\User;
+use App\Rules\TurnstileRule;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -90,6 +91,10 @@ class HandleInertiaRequests extends Middleware
                     'is_superadmin' => $adminUser->isSuperAdmin(),
                     'is_saas_staff' => $adminUser->isSaaSStaff(),
                 ] : null,
+            ],
+            'turnstile' => [
+                'enabled' => TurnstileRule::isEnabled(),
+                'site_key' => TurnstileRule::isEnabled() ? (string) config('services.turnstile.site_key') : null,
             ],
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),

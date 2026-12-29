@@ -3,6 +3,7 @@ import { useForm, usePage } from '@inertiajs/react';
 import { X } from 'lucide-react';
 import ModalPortal from './ui/ModalPortal';
 import SapaLogo from './SapaLogo';
+import TurnstileWidget from './TurnstileWidget';
 import { inputClassName, primaryButtonClassName } from './AuthShell';
 
 const DEFAULT_PLANS = [
@@ -25,7 +26,7 @@ export default function AuthModal({
     const [sentEmail, setSentEmail] = useState('');
     const [previewUrl, setPreviewUrl] = useState('');
 
-    const loginForm = useForm({ email: '', password: '', remember: true });
+    const loginForm = useForm({ email: '', password: '', remember: true, turnstile_token: '' });
     const registerForm = useForm({
         name: '',
         email: '',
@@ -35,6 +36,7 @@ export default function AuthModal({
         password_confirmation: '',
         plan_id: initialPlanId || safePlans[0]?.id || '',
         billing_cycle: initialBillingCycle,
+        turnstile_token: '',
     });
     const forgotForm = useForm({ email: '' });
 
@@ -119,6 +121,7 @@ export default function AuthModal({
                                 <div><label htmlFor="auth-login-email" className="text-sm font-medium text-slate-700">Email</label><input id="auth-login-email" type="email" value={loginForm.data.email} onChange={(event) => loginForm.setData('email', event.target.value)} className={inputClassName} required />{fieldError(loginForm.errors.email)}</div>
                                 <div><div className="flex justify-between gap-4"><label htmlFor="auth-login-password" className="text-sm font-medium text-slate-700">Kata sandi</label><button type="button" onClick={() => setMode('forgot')} className="text-sm font-medium text-[#1e50ff] hover:underline">Lupa kata sandi?</button></div><input id="auth-login-password" type="password" value={loginForm.data.password} onChange={(event) => loginForm.setData('password', event.target.value)} className={inputClassName} required />{fieldError(loginForm.errors.password)}</div>
                                 <label htmlFor="auth-login-remember" className="flex items-center gap-2 text-sm text-slate-600"><input id="auth-login-remember" type="checkbox" checked={loginForm.data.remember} onChange={(event) => loginForm.setData('remember', event.target.checked)} className="size-4 rounded border-slate-300 text-[#1e50ff]" />Ingat saya</label>
+                                <TurnstileWidget onVerify={(token) => loginForm.setData('turnstile_token', token)} error={loginForm.errors.turnstile_token} />
                                 <button type="submit" disabled={loginForm.processing} className={primaryButtonClassName}>{loginForm.processing ? 'Memproses...' : 'Masuk'}</button>
                             </form>
                         </div>
@@ -139,6 +142,7 @@ export default function AuthModal({
                                 <div className="grid gap-4 sm:grid-cols-2"><div><label htmlFor="auth-reg-name" className="text-sm font-medium text-slate-700">Nama lengkap</label><input id="auth-reg-name" value={registerForm.data.name} onChange={(event) => registerForm.setData('name', event.target.value)} className={inputClassName} required />{fieldError(registerForm.errors.name)}</div><div><label htmlFor="auth-reg-workspace" className="text-sm font-medium text-slate-700">Nama bisnis</label><input id="auth-reg-workspace" value={registerForm.data.workspace_name} onChange={(event) => registerForm.setData('workspace_name', event.target.value)} className={inputClassName} required />{fieldError(registerForm.errors.workspace_name)}</div></div>
                                 <div className="grid gap-4 sm:grid-cols-2"><div><label htmlFor="auth-reg-email" className="text-sm font-medium text-slate-700">Email</label><input id="auth-reg-email" type="email" value={registerForm.data.email} onChange={(event) => registerForm.setData('email', event.target.value)} className={inputClassName} required />{fieldError(registerForm.errors.email)}</div><div><label htmlFor="auth-reg-phone" className="text-sm font-medium text-slate-700">Nomor WhatsApp</label><input id="auth-reg-phone" type="tel" value={registerForm.data.phone} onChange={(event) => registerForm.setData('phone', event.target.value)} className={inputClassName} required />{fieldError(registerForm.errors.phone)}</div></div>
                                 <div className="grid gap-4 sm:grid-cols-2"><div><label htmlFor="auth-reg-password" className="text-sm font-medium text-slate-700">Kata sandi</label><input id="auth-reg-password" type="password" value={registerForm.data.password} onChange={(event) => registerForm.setData('password', event.target.value)} className={inputClassName} required />{fieldError(registerForm.errors.password)}</div><div><label htmlFor="auth-reg-password-confirm" className="text-sm font-medium text-slate-700">Ulangi kata sandi</label><input id="auth-reg-password-confirm" type="password" value={registerForm.data.password_confirmation} onChange={(event) => registerForm.setData('password_confirmation', event.target.value)} className={inputClassName} required />{fieldError(registerForm.errors.password_confirmation)}</div></div>
+                                <TurnstileWidget onVerify={(token) => registerForm.setData('turnstile_token', token)} error={registerForm.errors.turnstile_token} />
                                 <button type="submit" disabled={registerForm.processing} className={primaryButtonClassName}>{registerForm.processing ? 'Membuat akun...' : 'Daftar'}</button>
                             </form>
                         </div>

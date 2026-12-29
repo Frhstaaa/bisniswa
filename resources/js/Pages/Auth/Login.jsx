@@ -1,11 +1,12 @@
 import React from 'react';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import AuthShell, { inputClassName, primaryButtonClassName } from '../../Components/AuthShell';
+import TurnstileWidget from '../../Components/TurnstileWidget';
 import { Alert, AlertDescription } from '../../Components/ui/alert';
 
 export default function Login() {
     const { flash = {} } = usePage().props;
-    const { data, setData, post, processing, errors } = useForm({ email: '', password: '', remember: true });
+    const { data, setData, post, processing, errors } = useForm({ email: '', password: '', remember: true, turnstile_token: '' });
 
     const handleSubmit = (event) => {
         event.preventDefault();
@@ -40,6 +41,10 @@ export default function Login() {
                         <input type="checkbox" checked={data.remember} onChange={(event) => setData('remember', event.target.checked)} className="size-4 rounded border-slate-300 text-[#1e50ff] focus:ring-[#1e50ff]" />
                         Ingat saya
                     </label>
+                    <TurnstileWidget
+                        onVerify={(token) => setData('turnstile_token', token)}
+                        error={errors.turnstile_token}
+                    />
                     <button type="submit" disabled={processing} className={primaryButtonClassName}>{processing ? 'Memproses...' : 'Masuk'}</button>
                 </form>
             </div>

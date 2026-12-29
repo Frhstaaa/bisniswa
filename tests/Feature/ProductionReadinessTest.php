@@ -335,4 +335,50 @@ class ProductionReadinessTest extends TestCase
 
         $this->assertSame('master_off', $result['source']);
     }
+
+    public function test_turnstile_blocks_login_when_enabled_and_token_missing_or_invalid(): void
+    {
+        config()->set('services.turnstile.site_key', 'test-site-key');
+        config()->set('services.turnstile.secret_key', 'test-secret-key');
+
+        [, , , $user] = $this->createWorkspaceWithLimits();
+
+        // Missing token should fail validation
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertSessionHasErrors('turnstile_token');
+
+        // Invalid token from Cloudflare should fail validation
+        Http::fake([
+            'challenges.cloudflare.com/*' => Http::response(['success' => false], 200),
+        ]);
+
+        $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+            'turnstile_token' => 'bad-token',
+        ])->assertSessionHasErrors('turnstile_token');
+    }
+
+    public function test_turnstile_allows_login_when_cloudflare_verifies_token(): void
+    {
+        config()->set('services.turnstile.site_key', 'test-site-key');
+        config()->set('services.turnstile.secret_key', 'test-secret-key');
+
+        Http::fake([
+            'challenges.cloudflare.com/*' => Http::response(['success' => true], 200),
+        ]);
+
+        [, , , $user] = $this->createWorkspaceWithLimits();
+
+        $response = $this->post('/login', [
+            'email' => $user->email,
+            'password' => 'password',
+            'turnstile_token' => 'valid-token',
+        ]);
+
+        $response->assertRedirect('/dashboard');
+        $this->assertAuthenticatedAs($user, 'web');
+    }
 }

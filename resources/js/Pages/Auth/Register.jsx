@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useForm } from '@inertiajs/react';
 import AuthShell, { inputClassName, primaryButtonClassName } from '../../Components/AuthShell';
+import TurnstileWidget from '../../Components/TurnstileWidget';
 
 export default function Register({ plans = [], selectedPlanSlug }) {
     const defaultPlan = plans.find((plan) => plan.slug === selectedPlanSlug) || plans[1] || plans[0];
@@ -13,6 +14,7 @@ export default function Register({ plans = [], selectedPlanSlug }) {
         password_confirmation: '',
         plan_id: defaultPlan?.id || '',
         billing_cycle: 'monthly',
+        turnstile_token: '',
     });
 
     const handleSubmit = (event) => {
@@ -102,6 +104,11 @@ export default function Register({ plans = [], selectedPlanSlug }) {
                         <input id="register-password-confirmation" type="password" value={data.password_confirmation} onChange={(event) => setData('password_confirmation', event.target.value)} className={inputClassName} autoComplete="new-password" required />
                     </div>
                 </div>
+
+                <TurnstileWidget
+                    onVerify={(token) => setData('turnstile_token', token)}
+                    error={errors.turnstile_token}
+                />
 
                 <button type="submit" disabled={processing} className={primaryButtonClassName}>{processing ? 'Membuat akun...' : 'Daftar'}</button>
             </form>

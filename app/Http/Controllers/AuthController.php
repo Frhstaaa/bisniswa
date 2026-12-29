@@ -9,6 +9,7 @@ use App\Models\Subscription;
 use App\Models\SubscriptionAudit;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Rules\TurnstileRule;
 use App\Rules\ValidDeliverableEmailRule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,14 +33,21 @@ class AuthController extends Controller
 
     public function login(Request $request): RedirectResponse
     {
-        $credentials = $request->validate([
+        $validated = $request->validate([
             'email' => 'required|email',
             'password' => 'required|string',
+            'turnstile_token' => [TurnstileRule::isEnabled() ? 'required' : 'nullable', 'string', new TurnstileRule($request->ip())],
         ], [
             'email.required' => 'Alamat email wajib diisi.',
             'email.email' => 'Format alamat email tidak valid.',
             'password.required' => 'Kata sandi wajib diisi.',
+            'turnstile_token.required' => 'Verifikasi keamanan CAPTCHA wajib diselesaikan.',
         ]);
+
+        $credentials = [
+            'email' => $validated['email'],
+            'password' => $validated['password'],
+        ];
 
         if (Auth::guard('web')->attempt($credentials, $request->boolean('remember'))) {
             $user = Auth::guard('web')->user();
@@ -90,7 +98,9 @@ class AuthController extends Controller
             'phone' => ['required', 'string', 'max:30', 'regex:/^[\+]?[0-9\s\-]{8,20}$/'],
             'plan_id' => 'required|exists:plans,id',
             'billing_cycle' => 'nullable|in:monthly,annually',
+            'turnstile_token' => [TurnstileRule::isEnabled() ? 'required' : 'nullable', 'string', new TurnstileRule($request->ip())],
         ], [
+            'turnstile_token.required' => 'Verifikasi keamanan CAPTCHA wajib diselesaikan.',
             'name.required' => 'Nama lengkap wajib diisi.',
             'email.required' => 'Alamat email wajib diisi.',
             'email.unique' => 'Alamat email ini sudah terdaftar. Silakan masuk atau gunakan email lain.',

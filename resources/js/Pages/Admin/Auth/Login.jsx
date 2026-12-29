@@ -1,11 +1,12 @@
 import React from 'react';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import AuthShell, { darkInputClassName, primaryButtonClassName } from '../../../Components/AuthShell';
+import TurnstileWidget from '../../../Components/TurnstileWidget';
 import { Alert, AlertDescription } from '../../../Components/ui/alert';
 
 export default function AdminLogin() {
     const { flash = {} } = usePage().props;
-    const { data, setData, post, processing, errors } = useForm({ email: '', password: '', remember: true });
+    const { data, setData, post, processing, errors } = useForm({ email: '', password: '', remember: true, turnstile_token: '' });
 
     const handleSubmit = (event) => {
         event.preventDefault();
@@ -32,6 +33,11 @@ export default function AdminLogin() {
                         <input type="checkbox" checked={data.remember} onChange={(event) => setData('remember', event.target.checked)} className="size-4 rounded border-slate-700 bg-slate-950 text-blue-600 focus:ring-blue-500" />
                         Ingat saya
                     </label>
+                    <TurnstileWidget
+                        theme="dark"
+                        onVerify={(token) => setData('turnstile_token', token)}
+                        error={errors.turnstile_token}
+                    />
                     <button type="submit" disabled={processing} className={primaryButtonClassName}>{processing ? 'Memproses...' : 'Masuk sebagai admin'}</button>
                 </form>
             </div>

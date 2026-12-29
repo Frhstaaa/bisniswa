@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Rules\TurnstileRule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -29,14 +30,21 @@ class AdminAuthController extends Controller
      */
     public function login(Request $request): RedirectResponse
     {
-        $credentials = $request->validate([
+        $validated = $request->validate([
             'email' => 'required|email',
             'password' => 'required|string',
+            'turnstile_token' => [TurnstileRule::isEnabled() ? 'required' : 'nullable', 'string', new TurnstileRule($request->ip())],
         ], [
             'email.required' => 'Email administrator wajib diisi.',
             'email.email' => 'Format email administrator tidak valid.',
             'password.required' => 'Kata sandi wajib diisi.',
+            'turnstile_token.required' => 'Verifikasi keamanan CAPTCHA wajib diselesaikan.',
         ]);
+
+        $credentials = [
+            'email' => $validated['email'],
+            'password' => $validated['password'],
+        ];
 
         if (Auth::guard('admin')->attempt($credentials, $request->boolean('remember'))) {
             $admin = Auth::guard('admin')->user();

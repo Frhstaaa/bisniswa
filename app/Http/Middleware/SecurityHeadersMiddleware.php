@@ -84,12 +84,13 @@ class SecurityHeadersMiddleware
             $response->headers->set('Cross-Origin-Resource-Policy', 'same-origin');
         }
 
-        // Content Security Policy (CSP) tailored for Inertia + Vite + Google Fonts + Lucide + WebSockets
+        // Content Security Policy (CSP) tailored for Inertia + Vite + Google Fonts + Lucide + Turnstile + WebSockets
         $scriptSrc = app()->environment('local', 'testing')
-            ? "'self' 'unsafe-inline' 'unsafe-eval'"
-            : "'self' 'unsafe-inline'";
+            ? "'self' 'unsafe-inline' 'unsafe-eval' https://challenges.cloudflare.com"
+            : "'self' 'unsafe-inline' https://challenges.cloudflare.com";
         $styleSrc = "'self' 'unsafe-inline' https://fonts.googleapis.com";
         $connectSrc = "'self' ws: wss: https:";
+        $frameSrc = "'self' https://challenges.cloudflare.com";
 
         if (app()->environment('local', 'testing')) {
             $viteHosts = 'http://localhost:5173 http://127.0.0.1:5173';
@@ -107,6 +108,7 @@ class SecurityHeadersMiddleware
             "font-src 'self' https://fonts.gstatic.com data:",
             "img-src 'self' data: https: blob:",
             "connect-src {$connectSrc}",
+            "frame-src {$frameSrc}",
             "frame-ancestors 'self'",
             "base-uri 'self'",
             "form-action 'self'",
