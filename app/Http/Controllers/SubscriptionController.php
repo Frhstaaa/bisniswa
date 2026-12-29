@@ -75,14 +75,13 @@ class SubscriptionController extends Controller
             'status' => 'pending',
         ]);
 
-        // If automated gateway (QRIS or Virtual Account), process instant approval
-        if (in_array($validated['payment_method'], ['qris', 'bca_va'])) {
-            $this->paymentService->approvePayment($payment, null, 'Otomatis terkonfirmasi via Payment Gateway Webhook');
+        // All payment methods require verified payment confirmation (signed gateway webhook or admin approval)
+        $methodLabel = strtoupper(str_replace('_', ' ', $validated['payment_method']));
 
-            return redirect()->back()->with('success', "Pembayaran {$plan->name} via ".strtoupper(str_replace('_', ' ', $validated['payment_method'])).' berhasil! Kuota dan masa aktif Anda langsung diperpanjang.');
-        }
-
-        return redirect()->back()->with('success', "Invoice {$invoiceNumber} diterbitkan. Silakan unggah bukti transfer untuk verifikasi admin.");
+        return redirect()->back()->with(
+            'success',
+            "Invoice {$invoiceNumber} ({$methodLabel}) diterbitkan dan menunggu verifikasi pembayaran. Paket {$plan->name} akan aktif otomatis setelah pembayaran terkonfirmasi."
+        );
     }
 
     public function adjustDuration(Request $request): RedirectResponse

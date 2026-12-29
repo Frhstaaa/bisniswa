@@ -38,5 +38,12 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(191);
+
+        if ($this->app->isProduction()) {
+            $nodeSecret = (string) config('services.whatsapp_node.secret', '');
+            if ($nodeSecret === '' || $nodeSecret === 'internal_secret_token' || strlen($nodeSecret) < 16) {
+                throw new \RuntimeException('WHATSAPP_NODE_SECRET must be set to a strong random value (min 16 chars) in production.');
+            }
+        }
     }
 }

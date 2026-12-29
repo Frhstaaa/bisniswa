@@ -77,11 +77,12 @@ class AuthAndPublicTest extends TestCase
         $workspace = Workspace::where('name', 'Sukses Mandiri Digital')->first();
         $this->assertNotNull($workspace);
 
-        // Verify Subscription was created with chosen plan
+        // Verify Trial Subscription was created with chosen plan (limited quota until payment approved)
         $subscription = Subscription::where('workspace_id', $workspace->id)->first();
         $this->assertNotNull($subscription);
         $this->assertEquals($this->plan->id, $subscription->plan_id);
-        $this->assertEquals(50000, $subscription->monthly_message_quota);
+        $this->assertEquals('trial', $subscription->status);
+        $this->assertEquals(500, $subscription->monthly_message_quota);
 
         // Verify API Key was automatically generated for client app integration
         $apiKey = ApiKey::where('workspace_id', $workspace->id)->first();

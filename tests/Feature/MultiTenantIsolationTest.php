@@ -148,7 +148,7 @@ class MultiTenantIsolationTest extends TestCase
 
     public function test_gateway_webhook_rejects_connecting_phone_already_connected_in_another_workspace(): void
     {
-        $secret = config('services.whatsapp_node.secret', 'internal_secret_token');
+        $secret = (string) config('services.whatsapp_node.secret');
 
         // Existing active device in Workspace A
         Device::create([
@@ -183,7 +183,7 @@ class MultiTenantIsolationTest extends TestCase
 
     public function test_inbound_gateway_message_is_strictly_scoped_to_target_tenant_workspace(): void
     {
-        $secret = config('services.whatsapp_node.secret', 'internal_secret_token');
+        $secret = (string) config('services.whatsapp_node.secret');
 
         $deviceA = Device::create([
             'workspace_id' => $this->workspaceA->id,
@@ -232,7 +232,7 @@ class MultiTenantIsolationTest extends TestCase
 
     public function test_inbound_message_deduplication_prevents_duplicate_records(): void
     {
-        $secret = config('services.whatsapp_node.secret', 'internal_secret_token');
+        $secret = (string) config('services.whatsapp_node.secret');
 
         $deviceA = Device::create([
             'workspace_id' => $this->workspaceA->id,

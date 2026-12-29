@@ -40,8 +40,8 @@ return [
     ],
 
     'whatsapp_node' => [
-        'url' => env('WHATSAPP_NODE_URL', 'http://127.0.0.1:3000'),
-        'secret' => env('WHATSAPP_NODE_SECRET', 'internal_secret_token'),
+        'url' => env('WHATSAPP_NODE_URL', 'http://127.0.0.1:3001'),
+        'secret' => env('WHATSAPP_NODE_SECRET'),
     ],
 
 ];

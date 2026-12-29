@@ -66,7 +66,7 @@ Khusus Server CyberPanel (Bisa Tanpa Akses Terminal SSH)
 
    # Gateway WhatsApp
    WHATSAPP_NODE_URL=http://127.0.0.1:3001
-   WHATSAPP_NODE_SECRET=internal_secret_token
+   WHATSAPP_NODE_SECRET=<ISI_DENGAN_HASIL_openssl_rand_-hex_32>
 
    # PIN Pengaman Web Setup Browser
    SETUP_SECRET=mardira123

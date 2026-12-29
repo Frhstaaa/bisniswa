@@ -39,10 +39,14 @@ class InternalGatewayWebhookController extends Controller
 
     protected function verifySecret(Request $request): bool
     {
-        $secret = $request->header('X-Internal-Secret');
-        $expected = config('services.whatsapp_node.secret', 'internal_secret_token');
+        $secret = (string) $request->header('X-Internal-Secret', '');
+        $expected = (string) config('services.whatsapp_node.secret', '');
 
-        return hash_equals($expected, (string) $secret);
+        if ($expected === '' || $expected === 'internal_secret_token' || $secret === '') {
+            return false;
+        }
+
+        return hash_equals($expected, $secret);
     }
 
     /**

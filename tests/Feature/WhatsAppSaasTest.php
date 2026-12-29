@@ -225,7 +225,7 @@ class WhatsAppSaasTest extends TestCase
 
     public function test_internal_webhook_updates_device_status(): void
     {
-        $response = $this->withHeader('X-Internal-Secret', 'internal_secret_token')
+        $response = $this->withHeader('X-Internal-Secret', config('services.whatsapp_node.secret'))
             ->postJson('/api/internal/devices/webhook', [
                 'device_id' => $this->device->id,
                 'status' => 'connected',
@@ -244,7 +244,7 @@ class WhatsAppSaasTest extends TestCase
 
     public function test_internal_webhook_receives_inbound_message_to_inbox(): void
     {
-        $response = $this->withHeader('X-Internal-Secret', 'internal_secret_token')
+        $response = $this->withHeader('X-Internal-Secret', config('services.whatsapp_node.secret'))
             ->postJson('/api/internal/messages/receive', [
                 'device_id' => $this->device->id,
                 'sender' => '+6287766554433',
@@ -264,7 +264,7 @@ class WhatsAppSaasTest extends TestCase
 
     public function test_internal_webhook_receives_inbound_from_gateway_node(): void
     {
-        $response = $this->withHeader('X-Internal-Secret', 'internal_secret_token')
+        $response = $this->withHeader('X-Internal-Secret', config('services.whatsapp_node.secret'))
             ->postJson('/api/internal/messages/inbound', [
                 'device_id' => $this->device->id,
                 'from' => '6281234567890',

@@ -20,8 +20,8 @@ class WhatsAppGatewayService
         protected MessageRepositoryInterface $messageRepo,
         protected MetaCloudApiService $metaCloudApiService
     ) {
-        $this->gatewayNodeUrl = config('services.whatsapp_node.url', 'http://127.0.0.1:3000');
-        $this->gatewaySecret = config('services.whatsapp_node.secret', 'internal_secret_token');
+        $this->gatewayNodeUrl = (string) config('services.whatsapp_node.url', 'http://127.0.0.1:3001');
+        $this->gatewaySecret = (string) config('services.whatsapp_node.secret', '');
     }
 
     /**

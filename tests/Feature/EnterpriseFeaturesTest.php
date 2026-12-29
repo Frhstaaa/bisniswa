@@ -14,6 +14,7 @@ use App\Models\Subscription;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Services\PaymentService;
 use App\Services\WhatsApp\BroadcastDispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -418,28 +419,35 @@ class EnterpriseFeaturesTest extends TestCase
         $this->assertEquals($initialQuota - 1, $this->subscription->fresh()->remaining_message_quota);
     }
 
-    public function test_automated_qris_checkout_instant_activation(): void
+    public function test_qris_checkout_creates_pending_payment_until_verified(): void
     {
         $this->actingAs($this->user);
 
         $initialQuota = $this->subscription->remaining_message_quota;
 
-        // Perform instant QRIS checkout
+        // Perform QRIS checkout — must stay pending until verified by webhook or admin
         $checkoutRes = $this->post('/subscriptions/checkout', [
             'plan_id' => $this->plan->id,
             'payment_method' => 'qris',
         ]);
         $checkoutRes->assertRedirect();
 
-        // Assert payment is created and marked paid
+        // Assert payment is created as pending (never auto-approved without payment verification)
         $this->assertDatabaseHas('payments', [
             'workspace_id' => $this->workspace->id,
             'plan_id' => $this->plan->id,
             'payment_method' => 'qris',
-            'status' => 'paid',
+            'status' => 'pending',
         ]);
 
-        // Assert quota was topped up
+        // Assert quota has NOT been topped up yet
+        $this->subscription->refresh();
+        $this->assertEquals($initialQuota, $this->subscription->remaining_message_quota);
+
+        // Once admin/webhook verifies the payment, quota and audit are applied
+        $payment = Payment::where('workspace_id', $this->workspace->id)->latest('id')->firstOrFail();
+        app(PaymentService::class)->approvePayment($payment, null, 'Terverifikasi oleh Payment Gateway');
+
         $this->subscription->refresh();
         $this->assertEquals($initialQuota + 50000, $this->subscription->remaining_message_quota);
 

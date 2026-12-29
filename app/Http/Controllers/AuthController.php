@@ -130,32 +130,30 @@ class AuthController extends Controller
             'phone' => $cleanPhone,
         ]);
 
-        // 3. Create Subscription
+        // 3. Create Limited Trial Subscription (Paid plans require verified payment approval)
         $plan = Plan::findOrFail($validated['plan_id']);
-        $isAnnually = ($validated['billing_cycle'] ?? 'monthly') === 'annually';
-        $days = $isAnnually ? 365 : 30;
-        $quotaMultiplier = $isAnnually ? 12 : 1;
-        $initialQuota = ($plan->limits['monthly_message_quota'] ?? 5000) * $quotaMultiplier;
+        $trialDays = 7;
+        $trialQuota = 500;
 
         $subscription = Subscription::create([
             'workspace_id' => $workspace->id,
             'plan_id' => $plan->id,
-            'status' => 'active',
+            'status' => 'trial',
             'starts_at' => now(),
-            'ends_at' => now()->addDays($days),
+            'ends_at' => now()->addDays($trialDays),
             'grace_period_days' => 3,
-            'monthly_message_quota' => $initialQuota,
-            'remaining_message_quota' => $initialQuota,
+            'monthly_message_quota' => $trialQuota,
+            'remaining_message_quota' => $trialQuota,
         ]);
 
         // 4. Record Audit
         SubscriptionAudit::create([
             'subscription_id' => $subscription->id,
             'admin_user_id' => $user->id,
-            'action' => 'REGISTRATION_NEW',
+            'action' => 'REGISTRATION_TRIAL',
             'previous_value' => [],
-            'new_value' => ['plan' => $plan->name, 'duration_days' => $days, 'quota' => $initialQuota],
-            'reason' => 'Pendaftaran akun baru dan aktivasi paket '.$plan->name,
+            'new_value' => ['plan' => $plan->name, 'status' => 'trial', 'duration_days' => $trialDays, 'quota' => $trialQuota],
+            'reason' => 'Pendaftaran akun baru — masa uji coba gratis '.$trialDays.' hari ('.$trialQuota.' pesan)',
         ]);
 
         // 5. Generate Initial API Key for Client Integration
@@ -173,7 +171,7 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         return redirect('/dashboard')
-            ->with('success', "Akun dan langganan paket {$plan->name} berhasil diaktifkan!")
+            ->with('success', "Akun berhasil dibuat! Anda mendapatkan masa uji coba gratis {$trialDays} hari ({$trialQuota} pesan). Silakan selesaikan pembayaran untuk mengaktifkan penuh paket {$plan->name}.")
             ->with('new_api_key', $plainApiKey);
     }
 

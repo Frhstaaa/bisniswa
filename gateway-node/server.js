@@ -59,7 +59,13 @@ if (!rootSecret) {
         }
     } catch (e) {}
 }
-const INTERNAL_SECRET = rootSecret || 'internal_secret_token';
+const INTERNAL_SECRET = rootSecret && rootSecret !== 'internal_secret_token' ? rootSecret : '';
+if (!INTERNAL_SECRET) {
+    console.error('[FATAL] WHATSAPP_NODE_SECRET / INTERNAL_SECRET must be set to a strong non-default secret.');
+    if (process.env.NODE_ENV === 'production') {
+        process.exit(1);
+    }
+}
 
 // In-memory + disk-backed message store for satisfying WhatsApp Signal protocol retry requests (prevents "Menunggu pesan ini...")
 const MESSAGE_STORE_FILE = path.join(SESSIONS_DIR, 'message_store.json');
