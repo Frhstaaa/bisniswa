@@ -262,7 +262,7 @@ export default function DualEngine({ plans = [], stats = {} }) {
                                     </div>
                                     <div className="flex items-center justify-between py-1 border-b border-slate-50">
                                         <span className="text-slate-500">Isu Menunggu Pesan:</span>
-                                        <strong className="font-bold text-[#1e50ff]">0% (Bebas Delay Sinyal)</strong>
+                                        <strong className="font-bold text-[#1e50ff]">Dimitigasi via Retry Cache</strong>
                                     </div>
                                     <div className="flex items-center justify-between py-1 border-b border-slate-50">
                                         <span className="text-slate-500">Live Chat 2 Arah:</span>

@@ -649,15 +649,15 @@ export default function InteractiveThroughputChart({
                 <div className="rounded-lg p-3 bg-[#fafafb] border border-[#f0f0f0] space-y-1">
                     <div className="flex items-center justify-between">
                         <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8c8c8c]">
-                            SLA Keandalan
+                            Tingkat Terkirim
                         </span>
                         <CheckCircle2 className="size-3.5 text-[#52c41a]" />
                     </div>
                     <div className="text-lg font-bold text-[#52c41a] font-mono tabular-nums">
-                        {stats.delivery_rate || '99.8%'}
+                        {stats.delivery_rate || '—'}
                     </div>
                     <p className="text-[10px] text-[#52c41a] font-semibold">
-                        38ms Rata-rata Latensi
+                        Monitoring Real-time
                     </p>
                 </div>
             </div>

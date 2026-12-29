@@ -635,7 +635,7 @@ class AutoReplyController extends Controller
                         'category' => 'Penjualan',
                         'trigger_type' => 'contains',
                         'keyword' => '2, paket, harga, quotation, biaya, proposal, solusi',
-                        'reply_message' => "💼 *PAKET LAYANAN & INVESTASI BISNIS*\n\n1. *Starter Business:* Cocok untuk UKM & Olshop (1 Device, 5.000 Pesan/bln)\n2. *Pro Growth:* Bisnis Menengah (3 Device, 25.000 Pesan/bln, Auto-Reply AI)\n3. *Enterprise Dedicated:* Perusahaan Besar (Custom Server, SLA 99.9%, Multi-CS)\n\nKonsultasikan kebutuhan spesifik perusahaan Anda dengan tim konsultan kami.",
+                        'reply_message' => "💼 *PAKET LAYANAN & INVESTASI BISNIS*\n\n1. *Starter Business:* Cocok untuk UKM & Olshop (1 Device, 5.000 Pesan/bln)\n2. *Pro Growth:* Bisnis Menengah (3 Device, 25.000 Pesan/bln, Auto-Reply AI)\n3. *Enterprise Dedicated:* Perusahaan Besar (Custom Server, Support Prioritas, Multi-CS)\n\nKonsultasikan kebutuhan spesifik perusahaan Anda dengan tim konsultan kami.",
                         'cta_text' => null,
                         'cta_url' => null,
                         'action_buttons' => ['Jadwalkan Demo Meeting', 'Profil Perusahaan'],

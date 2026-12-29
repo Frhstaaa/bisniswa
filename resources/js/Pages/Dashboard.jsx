@@ -431,7 +431,7 @@ export default function Dashboard({
                         <CardHeader className="pb-2">
                             <div className="flex items-center justify-between">
                                 <CardDescription className="font-medium">Pesan Hari Ini</CardDescription>
-                                <span className="text-xs font-semibold text-[#52c41a] font-mono">+18.4%</span>
+                                <span className="text-xs font-semibold text-[#52c41a] font-mono">{stats?.delivery_rate || '—'}</span>
                             </div>
                             <CardTitle className="text-2xl sm:text-3xl font-bold font-mono tracking-tight pt-1">
                                 <CountUp to={stats?.sent_today || 0} />

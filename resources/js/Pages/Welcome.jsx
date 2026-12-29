@@ -531,7 +531,7 @@ print(res.json())`,
                                         </div>
                                         <div className="flex items-center gap-1 text-[10px] text-emerald-700 font-bold">
                                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                            <span>UltraSync Engine Aktif (Latensi 38ms)</span>
+                                            <span>Baileys WebSocket Engine Aktif</span>
                                         </div>
                                     </div>
                                 </div>
@@ -596,7 +596,7 @@ print(res.json())`,
                                 <span>Protokol: Signal E2EE</span>
                                 <span className="text-emerald-700 font-bold flex items-center gap-1">
                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                    Zero Ratchet Desync
+                                    <span>Sinkronisasi Kunci Sesi</span>
                                 </span>
                             </div>
                         </div>
@@ -630,25 +630,25 @@ print(res.json())`,
 
                             <div className="rounded-xl sm:rounded-2xl p-2.5 sm:p-5 text-center bg-white/10 border border-white/20 backdrop-blur-md">
                                 <div className="text-base sm:text-3xl lg:text-4xl font-black text-[#facc15] tracking-tight font-mono tabular-nums">
-                                    38 ms
+                                    Cepat
                                 </div>
                                 <p className="text-[10px] sm:text-xs lg:text-sm font-bold text-blue-100 leading-tight mt-0.5">
-                                    Kecepatan Respon
+                                    Respon API
                                 </p>
                                 <p className="hidden sm:block text-[10px] text-blue-200/80 mt-0.5">
-                                    Kecepatan transmisi kilat
+                                    Koneksi WebSocket langsung
                                 </p>
                             </div>
 
                             <div className="rounded-xl sm:rounded-2xl p-2.5 sm:p-5 text-center bg-white/10 border border-white/20 backdrop-blur-md">
                                 <div className="text-base sm:text-3xl lg:text-4xl font-black text-white tracking-tight font-mono tabular-nums">
-                                    15 Jt+
+                                    Multi
                                 </div>
                                 <p className="text-[10px] sm:text-xs lg:text-sm font-bold text-blue-100 leading-tight mt-0.5">
-                                    Kapasitas Pesan / Bln
+                                    Workspace &amp; Device
                                 </p>
                                 <p className="hidden sm:block text-[10px] text-blue-200/80 mt-0.5">
-                                    Kapasitas broadcast massal
+                                    Isolasi data per bisnis
                                 </p>
                             </div>
                         </div>

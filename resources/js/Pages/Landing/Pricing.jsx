@@ -225,18 +225,18 @@ export default function Pricing({ plans = [], stats = {} }) {
         { name: 'Kuota Pesan per Bulan', starter: '5.000 Pesan', pro: '15.000 Pesan', enterprise: '50.000 Pesan' },
         { name: 'Teknologi SAPA UltraSync Engine', starter: true, pro: true, enterprise: true },
         { name: 'Live Chat Inbox Multi-Chat Realtime', starter: true, pro: true, enterprise: true },
-        { name: 'Broadcast CSV & Proteksi Anti-Ban', starter: 'Dasar', pro: 'Lengkap + Spintax', enterprise: 'Lengkap + Rotasi' },
+        { name: 'Broadcast CSV & Jeda Anti-Spam', starter: 'Dasar', pro: 'Lengkap + Spintax', enterprise: 'Lengkap + Rotasi' },
         { name: 'Auto-Reply & AI Bot Pintar', starter: true, pro: true, enterprise: true },
         { name: 'REST API & Webhook Real-time', starter: '30 req/menit', pro: '60 req/menit', enterprise: '120 req/menit' },
         { name: 'Multi-Agent Workspace Tim', starter: false, pro: 'Hingga 5 CS', enterprise: 'Multi-CS Unlimited' },
         { name: 'Dukungan Teknis', starter: 'Email (24 Jam)', pro: 'Prioritas (4 Jam)', enterprise: 'Dedicated Manager (1 Jam)' },
-        { name: 'Jaminan SLA Uptime', starter: '99.5%', pro: '99.9%', enterprise: '99.98%' },
+        { name: 'Pemantauan Layanan', starter: 'Standar', pro: 'Prioritas', enterprise: 'Dedicated' },
     ];
 
     const pricingFaqs = [
         {
             q: 'Bagaimana alur berlangganan dan aktivasi paket?',
-            a: 'Pilih paket yang sesuai, selesaikan pendaftaran, dan lakukan pembayaran instan via QRIS atau Transfer Bank. Kuota pesan, kapasitas perangkat, dan kredensial API Anda akan aktif seketika dalam 1 menit.',
+            a: 'Pilih paket yang sesuai, selesaikan pendaftaran (termasuk masa uji coba gratis 7 hari / 500 pesan), lalu lakukan pembayaran melalui QRIS atau Transfer Bank. Paket berbayar aktif setelah pembayaran diverifikasi.',
         },
         {
             q: 'Apakah bisa menghubungkan nomor WhatsApp pribadi atau bisnis?',

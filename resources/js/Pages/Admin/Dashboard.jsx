@@ -259,7 +259,7 @@ export default function AdminDashboard({
                                 <Cpu className="size-5" />
                             </div>
                             <div className="min-w-0">
-                                <div className="text-base font-bold text-[#262626]">99.98% Uptime</div>
+                                <div className="text-base font-bold text-[#262626]">Engine Aktif</div>
                                 <div className="text-xs text-[#8c8c8c] truncate">FrankenPHP &amp; Octane</div>
                             </div>
                         </CardContent>
