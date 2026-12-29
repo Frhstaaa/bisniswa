@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Admin;
 use App\Models\User;
 use App\Rules\TurnstileRule;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -46,17 +48,26 @@ class AdminAuthController extends Controller
             'password' => $validated['password'],
         ];
 
-        if (Auth::guard('admin')->attempt($credentials, $request->boolean('remember'))) {
-            $admin = Auth::guard('admin')->user();
+        $admin = Admin::where('email', $credentials['email'])->first();
 
+        if ($admin && Hash::check($credentials['password'], $admin->password)) {
             if (! $admin->is_active) {
-                Auth::guard('admin')->logout();
-
                 return back()->withErrors([
                     'email' => 'Akun Administrator Anda telah dinonaktifkan oleh Superadmin.',
                 ])->onlyInput('email');
             }
 
+            if ($admin->hasTwoFactorEnabled()) {
+                $request->session()->put([
+                    'admin_2fa_pending_id' => $admin->id,
+                    'admin_2fa_pending_remember' => $request->boolean('remember'),
+                    'admin_2fa_pending_expires_at' => now()->addMinutes(5)->timestamp,
+                ]);
+
+                return redirect()->route('admin.two-factor.challenge');
+            }
+
+            Auth::guard('admin')->login($admin, $request->boolean('remember'));
             $request->session()->regenerate();
 
             return redirect()->intended(route('admin.dashboard'))

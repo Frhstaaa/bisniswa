@@ -160,6 +160,7 @@ export default function AppLayout({ children, title }) {
             title: 'TIM & OTORISASI',
             items: [
                 { label: 'Tim & Akses RBAC', href: '/admin/staff', icon: ShieldCheck, active: url.startsWith('/admin/staff'), badge: 'Staff', show: perms.can_manage_staff },
+                { label: 'Keamanan 2FA', href: '/admin/security', icon: ShieldCheck, active: url.startsWith('/admin/security'), show: true },
             ],
         },
         {
@@ -186,6 +187,7 @@ export default function AppLayout({ children, title }) {
             if (url.includes('/payments')) return { category: 'Super Admin', page: 'Pembayaran & Invoice' };
             if (url.includes('/plans')) return { category: 'Super Admin', page: 'Kelola Paket Layanan (Plans)' };
             if (url.includes('/staff')) return { category: 'Super Admin', page: 'Manajemen Tim & RBAC' };
+            if (url.includes('/security')) return { category: 'Super Admin', page: 'Keamanan 2FA' };
             if (url.includes('/gateways')) return { category: 'Super Admin', page: 'Monitoring WhatsApp Gateways' };
             if (url.includes('/settings')) return { category: 'Super Admin', page: 'Pengaturan Produksi' };
             return { category: 'Super Admin', page: 'Ikhtisar Eksekutif SaaS' };

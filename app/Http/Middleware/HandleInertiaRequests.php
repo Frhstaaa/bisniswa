@@ -90,6 +90,7 @@ class HandleInertiaRequests extends Middleware
                     'is_active' => (bool) $adminUser->is_active,
                     'is_superadmin' => $adminUser->isSuperAdmin(),
                     'is_saas_staff' => $adminUser->isSaaSStaff(),
+                    'two_factor_enabled' => method_exists($adminUser, 'hasTwoFactorEnabled') ? $adminUser->hasTwoFactorEnabled() : false,
                 ] : null,
             ],
             'turnstile' => [

@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\AdminRoleController;
 use App\Http\Controllers\Admin\AdminSettingController;
 use App\Http\Controllers\Admin\AdminStaffController;
 use App\Http\Controllers\Admin\AdminSubscriptionController;
+use App\Http\Controllers\Admin\AdminTwoFactorController;
 use App\Http\Controllers\ApiController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AutoReplyController;
@@ -136,6 +137,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::middleware('guest:admin')->group(function () {
         Route::get('/login', [AdminAuthController::class, 'showLogin'])->name('login');
         Route::post('/login', [AdminAuthController::class, 'login'])->middleware('throttle:6,1');
+        Route::get('/two-factor-challenge', [AdminTwoFactorController::class, 'showChallenge'])->name('two-factor.challenge');
+        Route::post('/two-factor-challenge', [AdminTwoFactorController::class, 'verifyChallenge'])->middleware('throttle:6,1')->name('two-factor.verify');
     });
 
     Route::post('/logout', [AdminAuthController::class, 'logout'])->middleware('auth:admin')->name('logout');
@@ -205,4 +208,11 @@ Route::middleware(['auth:admin', 'superadmin'])->prefix('admin')->name('admin.')
         Route::get('/settings', [AdminSettingController::class, 'index'])->name('settings.index');
         Route::post('/settings', [AdminSettingController::class, 'update'])->name('settings.update');
     });
+
+    // Admin Two-Factor Authentication (TOTP / Google Authenticator)
+    Route::get('/security', [AdminTwoFactorController::class, 'index'])->name('security.index');
+    Route::post('/security/2fa/setup', [AdminTwoFactorController::class, 'setup'])->name('security.2fa.setup');
+    Route::post('/security/2fa/confirm', [AdminTwoFactorController::class, 'confirm'])->name('security.2fa.confirm');
+    Route::post('/security/2fa/recovery-codes', [AdminTwoFactorController::class, 'regenerateRecoveryCodes'])->name('security.2fa.recovery-codes');
+    Route::post('/security/2fa/disable', [AdminTwoFactorController::class, 'disable'])->name('security.2fa.disable');
 });
