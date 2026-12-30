@@ -221,15 +221,18 @@ export default function Pricing({ plans = [], stats = {} }) {
     // Determine recommended plan based on slider
     const getRecommendedPlan = (quota) => {
         if (quota <= 5000) return 'Starter Lite';
-        if (quota <= 15000) return 'Pro Bisnis';
+        if (quota <= 20000) return 'Pro Bisnis';
         return 'Enterprise Pro';
     };
 
     const recommendedPlanName = getRecommendedPlan(sliderQuota);
+    const defaultPaidPlan = displayPlans.find((p) => !p.is_trial_promo && p.is_popular)
+        || displayPlans.find((p) => !p.is_trial_promo)
+        || displayPlans[0];
 
     const featureMatrix = [
         { name: 'Maksimum Perangkat WhatsApp', starter: '1 Device', pro: '3 Devices', enterprise: '5 Devices' },
-        { name: 'Kuota Pesan per Bulan', starter: '5.000 Pesan', pro: '15.000 Pesan', enterprise: '50.000 Pesan' },
+        { name: 'Kuota Pesan per Bulan', starter: '5.000 Pesan', pro: '20.000 Pesan', enterprise: '50.000 Pesan' },
         { name: 'Teknologi SAPA UltraSync Engine', starter: true, pro: true, enterprise: true },
         { name: 'Live Chat Inbox Multi-Chat Realtime', starter: true, pro: true, enterprise: true },
         { name: 'Broadcast CSV & Jeda Anti-Spam', starter: 'Dasar', pro: 'Lengkap + Spintax', enterprise: 'Lengkap + Rotasi' },
@@ -613,7 +616,7 @@ export default function Pricing({ plans = [], stats = {} }) {
                                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-100 text-[#1e50ff] border border-blue-200">Cocok Sesuai Kuota</span>
                                 </h4>
                                 {(() => {
-                                    const matched = displayPlans.find((p) => p.name === recommendedPlanName) || displayPlans[0];
+                                    const matched = displayPlans.find((p) => !p.is_trial_promo && p.name === recommendedPlanName) || defaultPaidPlan;
                                     const price = billingCycle === 'yearly'
                                         ? Math.round((matched.annualPrice || (matched.monthlyPrice * 10)) / 12)
                                         : matched.monthlyPrice;
@@ -626,7 +629,7 @@ export default function Pricing({ plans = [], stats = {} }) {
                                 })()}
                             </div>
                             {(() => {
-                                const matchedPlan = displayPlans.find((p) => p.name === recommendedPlanName) || displayPlans[0];
+                                const matchedPlan = displayPlans.find((p) => !p.is_trial_promo && p.name === recommendedPlanName) || defaultPaidPlan;
                                 return (
                                     <motion.button
                                         whileHover={{ scale: 1.03 }}
@@ -773,14 +776,14 @@ export default function Pricing({ plans = [], stats = {} }) {
                             Mulai Berlangganan Sekarang, <span className="font-editorial-italic font-normal">Aktif dalam 1 Menit</span>
                         </h2>
                         <p className="text-xs sm:text-sm text-blue-100 max-w-xl mx-auto leading-relaxed">
-                            Nikmati proses pembayaran mudah via QRIS instan atau Transfer Bank resmi kampus. Akun dan kuota aktif otomatis tanpa menunggu verifikasi manual.
+                            Pilih paket yang sesuai, daftar dengan masa uji coba gratis 7 hari, dan lakukan pembayaran via QRIS atau Transfer Bank. Paket berbayar aktif setelah pembayaran terverifikasi.
                         </p>
                         <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
                             <motion.button
                                 whileHover={{ scale: 1.03 }}
                                 whileTap={{ scale: 0.97 }}
                                 type="button"
-                                onClick={() => handleSelectPlan(displayPlans[1]?.id || displayPlans[0]?.id)}
+                                onClick={() => handleSelectPlan(defaultPaidPlan?.id)}
                                 className="btn-press inline-flex h-11 items-center gap-2 rounded-full bg-white hover:bg-slate-100 px-8 text-xs font-extrabold uppercase tracking-wider text-[#1e50ff] shadow-lg transition-all cursor-pointer"
                             >
                                 <Zap className="w-4 h-4 fill-[#1e50ff]" />

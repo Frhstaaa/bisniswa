@@ -106,7 +106,7 @@ export default function Faq({ plans = [], stats = {} }) {
         {
             category: 'billing',
             q: 'Metode pembayaran apa saja yang didukung untuk langganan?',
-            a: 'Kami mendukung pembayaran otomatis melalui QRIS instan (BCA, Mandiri, GoPay, OVO, ShopeePay, Dana, LinkAja) serta Transfer Bank resmi kampus. Sistem verifikasi bekerja otomatis sehingga kuota dan masa aktif Anda bertambah dalam 1–2 menit setelah pembayaran terkonfirmasi.',
+            a: 'Kami mendukung pembayaran melalui QRIS (BCA, Mandiri, GoPay, OVO, ShopeePay, Dana, LinkAja), Virtual Account, dan Transfer Bank. Invoice diterbitkan berstatus menunggu verifikasi dan paket berbayar aktif otomatis setelah pembayaran terkonfirmasi.',
         },
         {
             category: 'billing',

@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -96,7 +97,7 @@ class AuthController extends Controller
             'password' => ['required', 'confirmed', Password::min(6)],
             'workspace_name' => 'required|string|max:150',
             'phone' => ['required', 'string', 'max:30', 'regex:/^[\+]?[0-9\s\-]{8,20}$/'],
-            'plan_id' => 'required|exists:plans,id',
+            'plan_id' => ['required', Rule::exists('plans', 'id')->where('is_active', true)],
             'billing_cycle' => 'nullable|in:monthly,annually',
             'turnstile_token' => [TurnstileRule::isEnabled() ? 'required' : 'nullable', 'string', new TurnstileRule($request->ip())],
         ], [

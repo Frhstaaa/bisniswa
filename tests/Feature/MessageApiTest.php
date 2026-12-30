@@ -296,14 +296,51 @@ class MessageApiTest extends TestCase
         ]);
     }
 
-    public function test_user_cannot_generate_api_key_without_device(): void
+    public function test_user_can_generate_api_key_in_auto_route_mode_without_device(): void
     {
         $response = $this->actingAs($this->user)
             ->post('/api-access/keys', [
-                'name' => 'API Key Tanpa Device',
+                'name' => 'API Key Auto-Route',
             ]);
 
-        $response->assertSessionHasErrors(['device_id']);
+        $response->assertRedirect();
+        $response->assertSessionHas('new_api_key');
+
+        $this->assertDatabaseHas('api_keys', [
+            'workspace_id' => $this->workspace->id,
+            'device_id' => null,
+            'name' => 'API Key Auto-Route',
+        ]);
+    }
+
+    public function test_user_cannot_generate_api_key_for_another_workspace_device(): void
+    {
+        $otherWorkspace = Workspace::create([
+            'uuid' => (string) Str::uuid(),
+            'name' => 'Workspace Lain',
+            'slug' => 'other-'.Str::random(6),
+            'is_active' => true,
+        ]);
+
+        $otherDevice = Device::create([
+            'workspace_id' => $otherWorkspace->id,
+            'name' => 'Device Tenant Lain',
+            'session_name' => 'other_dev_'.Str::random(5),
+            'status' => 'connected',
+        ]);
+
+        $response = $this->actingAs($this->user)
+            ->post('/api-access/keys', [
+                'name' => 'API Key Ilegal',
+                'device_id' => $otherDevice->id,
+            ]);
+
+        $response->assertNotFound();
+
+        $this->assertDatabaseMissing('api_keys', [
+            'workspace_id' => $this->workspace->id,
+            'name' => 'API Key Ilegal',
+        ]);
     }
 
     public function test_user_can_delete_api_key(): void
