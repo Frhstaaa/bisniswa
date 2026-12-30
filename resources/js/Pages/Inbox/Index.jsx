@@ -124,7 +124,7 @@ export default function InboxIndex({
         const controller = new AbortController();
         let syncing = false;
         const syncInterval = setInterval(async () => {
-            if (syncing) return;
+            if (syncing || document.hidden) return;
             syncing = true;
             try {
                 // Get the highest integer ID from currently displayed messages

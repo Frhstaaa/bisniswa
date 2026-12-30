@@ -105,8 +105,10 @@ export default function Dashboard({
 
     useEffect(() => {
         const timer = setInterval(() => {
-            refreshDashboard();
-        }, 12000);
+            if (!document.hidden) {
+                refreshDashboard();
+            }
+        }, 20000);
         return () => clearInterval(timer);
     }, []);
 

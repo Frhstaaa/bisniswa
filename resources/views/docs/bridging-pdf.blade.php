@@ -350,7 +350,7 @@ SAPA API memungkinkan integrasi pengiriman pesan WhatsApp otomatis dari sistem e
 <table class="code-tbl"><tr><td>{
   "campaign_name": "Pengumuman Tagihan",
   "recipients": ["081234567890", "081987654321"],
-  "message": "{Halo|Hai} Kak {{nama}}, tagihan Anda telah terbit.",
+  "message": "{Halo|Hai} Kak @{{nama}}, tagihan Anda telah terbit.",
   "min_delay": 5,
   "max_delay": 15
 }</td></tr></table>

@@ -97,7 +97,9 @@ export default function DevicesIndex({ workspace, devices = [], subscription, pl
         if (!hasWaiting) return;
 
         const interval = setInterval(() => {
-            router.reload({ only: ['devices'], preserveScroll: true });
+            if (!document.hidden) {
+                router.reload({ only: ['devices'], preserveScroll: true });
+            }
         }, 3500);
 
         return () => clearInterval(interval);

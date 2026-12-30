@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Device;
 use App\Models\Message;
 use App\Models\Subscription;
-use App\Models\Workspace;
 use App\Traits\HasWorkspaceContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -32,29 +31,45 @@ class DashboardController extends Controller
         $monthlyQuota = $subscription?->monthly_message_quota ?? 5000;
         $remainingQuota = $subscription?->remaining_message_quota ?? $monthlyQuota;
 
-        $msgMetrics = Message::where('workspace_id', $workspace->id)
-            ->selectRaw('
-                COUNT(*) as total_count,
-                COUNT(CASE WHEN created_at >= ? THEN 1 END) as sent_today,
-                COUNT(CASE WHEN status != ? THEN 1 END) as delivered_count
-            ', [today()->startOfDay(), 'failed'])
-            ->first();
+        $cachedMetrics = Cache::remember("dashboard_metrics_{$workspace->id}", 30, function () use ($workspace): array {
+            $msgMetrics = Message::where('workspace_id', $workspace->id)
+                ->selectRaw('
+                    COUNT(*) as total_count,
+                    COUNT(CASE WHEN created_at >= ? THEN 1 END) as sent_today,
+                    COUNT(CASE WHEN status != ? THEN 1 END) as delivered_count
+                ', [today()->startOfDay(), 'failed'])
+                ->first();
 
-        $totalMessagesCount = (int) ($msgMetrics->total_count ?? 0);
-        $sentToday = (int) ($msgMetrics->sent_today ?? 0);
-        $deliveredCount = (int) ($msgMetrics->delivered_count ?? 0);
-        $deliveryRate = $totalMessagesCount > 0 ? round(($deliveredCount / $totalMessagesCount) * 100, 1) : 100.0;
+            $busyHourRow = Message::where('workspace_id', $workspace->id)
+                ->latest('id')
+                ->limit(100)
+                ->pluck('created_at')
+                ->groupBy(fn ($dt) => $dt?->format('H'))
+                ->sortByDesc(fn ($group) => $group->count())
+                ->keys()
+                ->first();
 
-        // Determine actual peak hour of activity for this workspace (database-agnostic, using pluck to avoid heavy model hydration)
-        $busyHourRow = Message::where('workspace_id', $workspace->id)
-            ->latest('id')
-            ->limit(100)
-            ->pluck('created_at')
-            ->groupBy(fn ($dt) => $dt?->format('H'))
-            ->sortByDesc(fn ($group) => $group->count())
-            ->keys()
-            ->first();
-        $busyHourStr = $busyHourRow !== null ? sprintf('%02d:00 – %02d:00 WIB', (int) $busyHourRow, ((int) $busyHourRow + 2) % 24) : '10:00 – 15:00 WIB';
+            $busyHourStr = $busyHourRow !== null
+                ? sprintf('%02d:00 – %02d:00 WIB', (int) $busyHourRow, ((int) $busyHourRow + 2) % 24)
+                : '10:00 – 15:00 WIB';
+
+            $totalMessagesCount = (int) ($msgMetrics->total_count ?? 0);
+            $sentToday = (int) ($msgMetrics->sent_today ?? 0);
+            $deliveredCount = (int) ($msgMetrics->delivered_count ?? 0);
+            $deliveryRate = $totalMessagesCount > 0 ? round(($deliveredCount / $totalMessagesCount) * 100, 1) : 100.0;
+
+            return [
+                'total_messages' => $totalMessagesCount,
+                'sent_today' => $sentToday,
+                'delivery_rate' => $deliveryRate.'%',
+                'busiest_hour' => $busyHourStr,
+            ];
+        });
+
+        $totalMessagesCount = $cachedMetrics['total_messages'];
+        $sentToday = $cachedMetrics['sent_today'];
+        $deliveryRate = $cachedMetrics['delivery_rate'];
+        $busyHourStr = $cachedMetrics['busiest_hour'];
 
         $stats = [
             'total_devices' => $devices->count(),
@@ -62,7 +77,7 @@ class DashboardController extends Controller
             'max_devices' => $maxDevices,
             'sent_today' => $sentToday,
             'total_messages' => $totalMessagesCount,
-            'delivery_rate' => $deliveryRate.'%',
+            'delivery_rate' => $deliveryRate,
             'busiest_hour' => $busyHourStr,
             'monthly_quota' => $monthlyQuota,
             'remaining_quota' => $remainingQuota,

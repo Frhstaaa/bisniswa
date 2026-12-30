@@ -505,6 +505,10 @@ class EnterpriseFeaturesTest extends TestCase
 
     public function test_webhook_test_ping(): void
     {
+        Http::fake([
+            'https://webhook.site/*' => Http::response(['ok' => true], 200),
+        ]);
+
         $this->actingAs($this->user);
 
         // Save webhook URL first
