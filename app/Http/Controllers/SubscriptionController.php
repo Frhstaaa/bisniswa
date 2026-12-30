@@ -32,7 +32,10 @@ class SubscriptionController extends Controller
             ->where('workspace_id', $workspace->id)
             ->first();
 
-        $plans = Plan::where('is_active', true)->get();
+        $plans = Plan::where('is_active', true)
+            ->where('price_monthly', '>', 0)
+            ->orderBy('price_monthly', 'asc')
+            ->get();
 
         $payments = Payment::with('plan')
             ->where('workspace_id', $workspace->id)
@@ -61,6 +64,17 @@ class SubscriptionController extends Controller
 
         $billingCycle = $validated['billing_cycle'] ?? 'monthly';
         $plan = Plan::findOrFail($validated['plan_id']);
+
+        if (
+            $plan->slug === 'free-trial-7d'
+            || (bool) ($plan->features['is_trial_promo'] ?? false)
+            || (float) $plan->price_monthly <= 0
+        ) {
+            return redirect()->back()->withErrors([
+                'plan_id' => 'Paket Free Trial 7 Hari hanya berlaku satu kali untuk pengguna baru saat pendaftaran. Silakan pilih paket berbayar untuk melanjutkan.',
+            ]);
+        }
+
         $invoiceNumber = 'INV-'.strtoupper(Str::random(8));
         $amount = $billingCycle === 'annually' ? $plan->price_annually : $plan->price_monthly;
 

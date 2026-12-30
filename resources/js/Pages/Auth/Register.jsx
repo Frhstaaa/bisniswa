@@ -42,8 +42,13 @@ export default function Register({ plans = [], selectedPlanSlug }) {
                         <label htmlFor="plan" className="text-sm font-medium text-slate-700">Paket</label>
                         <select id="plan" value={data.plan_id} onChange={(event) => setData('plan_id', event.target.value)} className={inputClassName} required>
                             {plans.map((plan) => {
+                                const isTrial = plan.slug === 'free-trial-7d' || Number(plan.price_monthly) <= 0;
                                 const price = Number(isAnnual ? (plan.price_annually || plan.price_monthly * 10) : plan.price_monthly);
-                                return <option key={plan.id} value={plan.id}>{plan.name} — Rp {price.toLocaleString('id-ID')}/{isAnnual ? 'tahun' : 'bulan'}</option>;
+                                return (
+                                    <option key={plan.id} value={plan.id}>
+                                        {plan.name} — {isTrial ? `GRATIS ${plan.limits?.trial_days ?? 7} hari` : `Rp ${price.toLocaleString('id-ID')}/${isAnnual ? 'tahun' : 'bulan'}`}
+                                    </option>
+                                );
                             })}
                         </select>
                         {errors.plan_id && <p className="mt-1.5 text-sm text-red-600">{errors.plan_id}</p>}
@@ -61,9 +66,17 @@ export default function Register({ plans = [], selectedPlanSlug }) {
                     <div className="flex items-center justify-between gap-4 rounded-xl bg-blue-50 px-4 py-3 text-sm">
                         <div>
                             <p className="font-semibold text-slate-900">{selectedPlan.name}</p>
-                            <p className="text-slate-600">Ditagihkan {isAnnual ? 'setiap tahun' : 'setiap bulan'}</p>
+                            <p className="text-slate-600">
+                                {Number(selectedPlan.price_monthly) <= 0 || selectedPlan.slug === 'free-trial-7d'
+                                    ? `Promo uji coba gratis ${selectedPlan.limits?.trial_days ?? 7} hari untuk pengguna baru`
+                                    : `Ditagihkan ${isAnnual ? 'setiap tahun' : 'setiap bulan'}`}
+                            </p>
                         </div>
-                        <p className="shrink-0 text-base font-bold text-[#1e50ff]">Rp {selectedPrice.toLocaleString('id-ID')}</p>
+                        <p className="shrink-0 text-base font-bold text-[#1e50ff]">
+                            {Number(selectedPlan.price_monthly) <= 0 || selectedPlan.slug === 'free-trial-7d'
+                                ? 'GRATIS'
+                                : `Rp ${selectedPrice.toLocaleString('id-ID')}`}
+                        </p>
                     </div>
                 )}
 

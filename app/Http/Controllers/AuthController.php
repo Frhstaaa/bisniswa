@@ -142,8 +142,13 @@ class AuthController extends Controller
 
         // 3. Create Limited Trial Subscription (Paid plans require verified payment approval)
         $plan = Plan::findOrFail($validated['plan_id']);
-        $trialDays = 7;
-        $trialQuota = 500;
+        $isTrialPromo = $plan->slug === 'free-trial-7d'
+            || (bool) ($plan->features['is_trial_promo'] ?? false)
+            || (float) $plan->price_monthly <= 0;
+        $trialDays = max(1, (int) ($plan->limits['trial_days'] ?? 7));
+        $trialQuota = $isTrialPromo
+            ? (int) ($plan->limits['monthly_message_quota'] ?? 500)
+            : 500;
 
         $subscription = Subscription::create([
             'workspace_id' => $workspace->id,
@@ -180,8 +185,12 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
+        $welcomeMessage = $isTrialPromo
+            ? "Selamat datang! Promo {$plan->name} ({$trialQuota} pesan) Anda sudah aktif. Silakan uji fitur SAPA sekarang."
+            : "Akun berhasil dibuat! Anda mendapatkan masa uji coba gratis {$trialDays} hari ({$trialQuota} pesan). Silakan selesaikan pembayaran untuk mengaktifkan penuh paket {$plan->name}.";
+
         return redirect('/dashboard')
-            ->with('success', "Akun berhasil dibuat! Anda mendapatkan masa uji coba gratis {$trialDays} hari ({$trialQuota} pesan). Silakan selesaikan pembayaran untuk mengaktifkan penuh paket {$plan->name}.")
+            ->with('success', $welcomeMessage)
             ->with('new_api_key', $plainApiKey);
     }
 

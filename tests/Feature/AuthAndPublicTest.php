@@ -426,4 +426,55 @@ class AuthAndPublicTest extends TestCase
         $errors = session('errors')->get('email');
         $this->assertStringContainsString('Klien / Tenant', $errors[0]);
     }
+
+    public function test_new_user_can_register_with_free_7_day_trial_plan(): void
+    {
+        $trialPlan = Plan::create([
+            'name' => 'Free Trial 7 Hari',
+            'slug' => 'free-trial-7d',
+            'price_monthly' => 0,
+            'price_annually' => 0,
+            'is_active' => true,
+            'limits' => [
+                'max_devices' => 1,
+                'monthly_message_quota' => 500,
+                'daily_broadcast_limit' => 100,
+                'max_contacts' => 250,
+                'api_rate_limit_per_minute' => 20,
+                'trial_days' => 7,
+            ],
+            'features' => [
+                'auto_reply' => true,
+                'is_trial_promo' => true,
+            ],
+        ]);
+
+        $response = $this->post('/register', [
+            'name' => 'Pengguna Baru Trial',
+            'workspace_name' => 'Toko Trial Baru',
+            'email' => 'trialbaru@gmail.com',
+            'phone' => '081234567890',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'plan_id' => $trialPlan->id,
+            'billing_cycle' => 'monthly',
+        ]);
+
+        $response->assertRedirect('/dashboard');
+        $user = User::where('email', 'trialbaru@gmail.com')->firstOrFail();
+        $sub = $user->workspace->subscription;
+        $this->assertNotNull($sub);
+        $this->assertSame('trial', $sub->status);
+        $this->assertSame(500, $sub->remaining_message_quota);
+        $this->assertEqualsWithDelta(7, now()->diffInDays($sub->ends_at, false), 1);
+
+        // Existing workspace cannot re-checkout the free trial promo plan
+        $this->actingAs($user)
+            ->post('/subscriptions/checkout', [
+                'plan_id' => $trialPlan->id,
+                'payment_method' => 'qris',
+                'billing_cycle' => 'monthly',
+            ])
+            ->assertSessionHasErrors('plan_id');
+    }
 }

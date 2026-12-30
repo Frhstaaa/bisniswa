@@ -178,12 +178,17 @@ export default function Pricing({ plans = [], stats = {} }) {
 
     const sourcePlans = safePlans.length > 0 ? safePlans : DEFAULT_FALLBACK_PLANS;
     const displayPlans = sourcePlans.map((plan) => {
-        const monthlyPrice = Math.round(Number(plan.price_monthly ?? plan.price ?? 99000));
+        const monthlyPrice = Math.round(Number(plan.price_monthly ?? plan.price ?? 0));
         const annualPrice = Math.round(Number(plan.price_annually ?? (monthlyPrice * 10)));
         const maxDev = plan.limits?.max_devices ?? plan.max_devices ?? 1;
         const quota = plan.limits?.monthly_message_quota ?? plan.monthly_message_quota ?? 5000;
+        const isTrialPromo = Boolean(
+            plan.slug === 'free-trial-7d'
+            || plan.features?.is_trial_promo
+            || monthlyPrice <= 0
+        );
         const features = getNormalizedFeatures(plan);
-        const isRecommended = Boolean(plan.is_popular || plan.slug === 'pro-bisnis');
+        const isRecommended = !isTrialPromo && Boolean(plan.is_popular || plan.slug === 'pro-bisnis');
 
         return {
             ...plan,
@@ -194,6 +199,8 @@ export default function Pricing({ plans = [], stats = {} }) {
             annualPrice,
             max_devices: maxDev,
             monthly_message_quota: quota,
+            trial_days: plan.limits?.trial_days ?? 7,
+            is_trial_promo: isTrialPromo,
             features,
             is_popular: isRecommended,
         };
@@ -372,16 +379,16 @@ export default function Pricing({ plans = [], stats = {} }) {
                 </section>
 
                 {/* ================= PRICING CARDS ================= */}
-                <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 -mt-10 sm:-mt-14">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 items-stretch">
+                <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-10 sm:-mt-14">
+                    <div className={`grid grid-cols-1 md:grid-cols-2 ${displayPlans.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-6 items-stretch`}>
                         {displayPlans.map((plan, idx) => {
                             const isYearly = billingCycle === 'yearly';
-                            const monthlyPrice = plan.monthlyPrice || plan.price || 99000;
+                            const isTrialPromo = Boolean(plan.is_trial_promo);
+                            const monthlyPrice = plan.monthlyPrice || 0;
                             const annualPrice = plan.annualPrice || (monthlyPrice * 10);
-                            const finalPrice = isYearly ? Math.round(annualPrice / 12) : monthlyPrice;
                             const annualSavings = (monthlyPrice * 12) - annualPrice;
                             const isRecommended = plan.is_popular;
-                            const isMatchedBySlider = plan.name === recommendedPlanName;
+                            const isMatchedBySlider = !isTrialPromo && plan.name === recommendedPlanName;
 
                             return (
                                 <motion.div
@@ -402,7 +409,11 @@ export default function Pricing({ plans = [], stats = {} }) {
                                                 : 'border border-slate-200/90 shadow-card hover:border-blue-300'
                                         }`}
                                     >
-                                        {isRecommended ? (
+                                        {isTrialPromo ? (
+                                            <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-emerald-600 text-white font-extrabold text-[10px] uppercase tracking-wider shadow-md whitespace-nowrap">
+                                                PROMO PENGGUNA BARU
+                                            </div>
+                                        ) : isRecommended ? (
                                             <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-[#1e50ff] text-white font-extrabold text-[10px] uppercase tracking-wider shadow-md whitespace-nowrap">
                                                 PALING DIMINATI & DIREKOMENDASIKAN
                                             </div>
@@ -416,35 +427,53 @@ export default function Pricing({ plans = [], stats = {} }) {
                                             <div className="space-y-1">
                                                 <h3 className="text-xl font-black text-slate-900">{plan.name}</h3>
                                                 <p className="text-xs text-slate-500">
-                                                    Solusi ideal untuk {plan.name === 'Starter Lite' ? 'bisnis pemula & pengujian langsung' : plan.name === 'Pro Bisnis' ? 'bisnis bertumbuh & tim Customer Service' : 'skala korporasi, institusi kampus & multi-agen'}.
+                                                    {isTrialPromo
+                                                        ? `Coba gratis ${plan.trial_days} hari khusus pendaftar baru tanpa kartu kredit.`
+                                                        : `Solusi ideal untuk ${plan.name === 'Starter Lite' ? 'bisnis pemula & pengujian langsung' : plan.name === 'Pro Bisnis' ? 'bisnis bertumbuh & tim Customer Service' : 'skala korporasi, institusi kampus & multi-agen'}.`}
                                                 </p>
                                             </div>
 
                                             <div className="pt-2 border-t border-slate-100">
-                                                <div className="flex items-baseline gap-1" key={billingCycle}>
-                                                    <span className="text-xs font-bold text-slate-500">Rp</span>
-                                                    <span className="text-4xl font-black text-slate-900 font-mono tracking-tight animate-scale-pop">
-                                                        {(isYearly ? annualPrice : monthlyPrice).toLocaleString('id-ID')}
-                                                    </span>
-                                                    <span className="text-xs text-slate-500">
-                                                        {isYearly ? '/ tahun' : '/ bulan'}
-                                                    </span>
-                                                </div>
-                                                {isYearly ? (
-                                                    <div className="space-y-1 mt-2 animate-scale-pop">
-                                                        <p className="text-xs text-[#1e50ff] font-semibold">
-                                                            Setara <strong>Rp {Math.round(annualPrice / 12).toLocaleString('id-ID')}</strong> / bulan
+                                                {isTrialPromo ? (
+                                                    <>
+                                                        <div className="flex items-baseline gap-1">
+                                                            <span className="text-4xl font-black text-emerald-600 font-mono tracking-tight">
+                                                                GRATIS
+                                                            </span>
+                                                            <span className="text-xs text-slate-500">/ {plan.trial_days} hari</span>
+                                                        </div>
+                                                        <p className="text-[11px] text-emerald-700 font-semibold mt-1.5">
+                                                            Berlaku 1× untuk akun baru ({Number(plan.monthly_message_quota || 500).toLocaleString('id-ID')} pesan)
                                                         </p>
-                                                        {annualSavings > 0 && (
-                                                            <div className="text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold px-2 py-0.5 rounded-md inline-flex items-center gap-1">
-                                                                <span>🎉 Hemat Rp {annualSavings.toLocaleString('id-ID')} (Gratis 2 Bulan)</span>
-                                                            </div>
-                                                        )}
-                                                    </div>
+                                                    </>
                                                 ) : (
-                                                    <p className="text-[11px] text-slate-500 mt-1.5">
-                                                        Ditagihkan per bulan, batalkan kapan saja
-                                                    </p>
+                                                    <>
+                                                        <div className="flex items-baseline gap-1" key={billingCycle}>
+                                                            <span className="text-xs font-bold text-slate-500">Rp</span>
+                                                            <span className="text-4xl font-black text-slate-900 font-mono tracking-tight animate-scale-pop">
+                                                                {(isYearly ? annualPrice : monthlyPrice).toLocaleString('id-ID')}
+                                                            </span>
+                                                            <span className="text-xs text-slate-500">
+                                                                {isYearly ? '/ tahun' : '/ bulan'}
+                                                            </span>
+                                                        </div>
+                                                        {isYearly ? (
+                                                            <div className="space-y-1 mt-2 animate-scale-pop">
+                                                                <p className="text-xs text-[#1e50ff] font-semibold">
+                                                                    Setara <strong>Rp {Math.round(annualPrice / 12).toLocaleString('id-ID')}</strong> / bulan
+                                                                </p>
+                                                                {annualSavings > 0 && (
+                                                                    <div className="text-[10px] bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold px-2 py-0.5 rounded-md inline-flex items-center gap-1">
+                                                                        <span>Hemat Rp {annualSavings.toLocaleString('id-ID')} (Gratis 2 Bulan)</span>
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        ) : (
+                                                            <p className="text-[11px] text-slate-500 mt-1.5">
+                                                                Ditagihkan per bulan, batalkan kapan saja
+                                                            </p>
+                                                        )}
+                                                    </>
                                                 )}
                                             </div>
 
@@ -478,15 +507,24 @@ export default function Pricing({ plans = [], stats = {} }) {
                                                 whileHover={{ scale: 1.02 }}
                                                 whileTap={{ scale: 0.98 }}
                                                 type="button"
+                                                disabled={isTrialPromo && Boolean(user)}
                                                 onClick={() => handleSelectPlan(plan.id)}
-                                                className={`w-full h-11 rounded-full text-xs font-extrabold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer btn-press group ${
-                                                    isRecommended
-                                                        ? 'bg-[#1e50ff] hover:bg-[#153ec7] text-white shadow-[0_8px_20px_-4px_rgba(30,80,255,0.4)]'
-                                                        : 'bg-slate-900 hover:bg-slate-800 text-white hover:shadow-md'
+                                                className={`w-full h-11 rounded-full text-xs font-extrabold uppercase tracking-wider transition-all flex items-center justify-center gap-2 btn-press group ${
+                                                    isTrialPromo && user
+                                                        ? 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                                                        : isTrialPromo
+                                                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md cursor-pointer'
+                                                        : isRecommended
+                                                        ? 'bg-[#1e50ff] hover:bg-[#153ec7] text-white shadow-[0_8px_20px_-4px_rgba(30,80,255,0.4)] cursor-pointer'
+                                                        : 'bg-slate-900 hover:bg-slate-800 text-white hover:shadow-md cursor-pointer'
                                                 }`}
                                             >
                                                 <Zap className="w-3.5 h-3.5 group-hover:scale-110 transition-transform duration-150" />
-                                                <span>{user ? `Pilih & Aktifkan ${plan.name}` : `Mulai dengan ${plan.name}`}</span>
+                                                <span>
+                                                    {isTrialPromo
+                                                        ? (user ? 'Khusus Pengguna Baru' : `Coba Gratis ${plan.trial_days} Hari`)
+                                                        : (user ? `Pilih & Aktifkan ${plan.name}` : `Mulai dengan ${plan.name}`)}
+                                                </span>
                                             </motion.button>
                                         </div>
                                     </Card>

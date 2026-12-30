@@ -949,12 +949,18 @@ print(res.json())`,
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8 items-stretch">
+                    <div className={`grid grid-cols-1 md:grid-cols-2 ${displayPlans.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-6 items-stretch`}>
                         {displayPlans.map((plan, pIdx) => {
                             const isYearly = billingCycle === 'annually';
-                            const monthlyPrice = Math.round(Number(plan.price_monthly ?? plan.price ?? 99000));
+                            const monthlyPrice = Math.round(Number(plan.price_monthly ?? plan.price ?? 0));
                             const annualPrice = Math.round(Number(plan.price_annually ?? (monthlyPrice * 10)));
-                            const isRecommended = plan.is_popular;
+                            const isTrialPromo = Boolean(
+                                plan.slug === 'free-trial-7d'
+                                || plan.features?.is_trial_promo
+                                || monthlyPrice <= 0
+                            );
+                            const trialDays = plan.limits?.trial_days ?? 7;
+                            const isRecommended = !isTrialPromo && plan.is_popular;
                             const maxDev = plan.limits?.max_devices ?? plan.max_devices ?? 1;
                             const quota = plan.limits?.monthly_message_quota ?? plan.monthly_message_quota ?? 5000;
                             const rateLimit = plan.limits?.api_rate_limit_per_minute ?? (maxDev >= 5 ? 120 : maxDev >= 3 ? 60 : 30);
@@ -965,10 +971,16 @@ print(res.json())`,
                                     className={`rounded-3xl p-6 sm:p-8 flex flex-col justify-between relative bg-white transition-all ${
                                         isRecommended
                                             ? 'border-2 border-[#1e50ff] shadow-xl md:-translate-y-2'
+                                            : isTrialPromo
+                                            ? 'border-2 border-emerald-500/80 shadow-md'
                                             : 'border border-slate-200/90 shadow-xs hover:border-blue-300 hover:shadow-md'
                                     }`}
                                 >
-                                    {isRecommended && (
+                                    {isTrialPromo ? (
+                                        <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-emerald-600 text-white font-black text-[10px] uppercase tracking-wider shadow-md whitespace-nowrap">
+                                            PROMO FREE {trialDays} HARI
+                                        </div>
+                                    ) : isRecommended && (
                                         <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-[#1e50ff] text-white font-black text-[10px] uppercase tracking-wider shadow-md whitespace-nowrap">
                                             PALING DIMINATI & BEST VALUE
                                         </div>
@@ -977,25 +989,45 @@ print(res.json())`,
                                     <div className="space-y-4">
                                         <div>
                                             <h3 className="text-base sm:text-lg font-black text-[#0f172a]">{plan.name}</h3>
-                                            <p className="text-xs text-slate-500 mt-1 min-h-[32px]">{plan.description}</p>
+                                            <p className="text-xs text-slate-500 mt-1 min-h-[32px]">
+                                                {isTrialPromo
+                                                    ? `Uji coba gratis ${trialDays} hari khusus pengguna baru (${quota.toLocaleString('id-ID')} pesan).`
+                                                    : plan.description}
+                                            </p>
                                         </div>
 
                                         <div className="pt-2 border-t border-slate-100">
-                                            <div className="flex items-baseline gap-1">
-                                                <span className="text-xs font-bold text-slate-500">Rp</span>
-                                                <span className="text-3xl sm:text-4xl font-black text-[#0f172a] font-mono">
-                                                    {(isYearly ? annualPrice : monthlyPrice).toLocaleString('id-ID')}
-                                                </span>
-                                                <span className="text-xs text-slate-500">{isYearly ? '/tahun' : '/bulan'}</span>
-                                            </div>
-                                            {isYearly ? (
-                                                <p className="text-xs text-[#1e50ff] font-semibold mt-1">
-                                                    Setara <strong>Rp {Math.round(annualPrice / 12).toLocaleString('id-ID')}</strong> / bulan
-                                                </p>
+                                            {isTrialPromo ? (
+                                                <>
+                                                    <div className="flex items-baseline gap-1">
+                                                        <span className="text-3xl sm:text-4xl font-black text-emerald-600 font-mono">
+                                                            GRATIS
+                                                        </span>
+                                                        <span className="text-xs text-slate-500">/{trialDays} hari</span>
+                                                    </div>
+                                                    <p className="text-[11px] text-emerald-700 font-semibold mt-1">
+                                                        Berlaku 1× untuk akun baru
+                                                    </p>
+                                                </>
                                             ) : (
-                                                <p className="text-[11px] text-slate-500 mt-1">
-                                                    Ditagihkan per bulan, batalkan kapan saja
-                                                </p>
+                                                <>
+                                                    <div className="flex items-baseline gap-1">
+                                                        <span className="text-xs font-bold text-slate-500">Rp</span>
+                                                        <span className="text-3xl sm:text-4xl font-black text-[#0f172a] font-mono">
+                                                            {(isYearly ? annualPrice : monthlyPrice).toLocaleString('id-ID')}
+                                                        </span>
+                                                        <span className="text-xs text-slate-500">{isYearly ? '/tahun' : '/bulan'}</span>
+                                                    </div>
+                                                    {isYearly ? (
+                                                        <p className="text-xs text-[#1e50ff] font-semibold mt-1">
+                                                            Setara <strong>Rp {Math.round(annualPrice / 12).toLocaleString('id-ID')}</strong> / bulan
+                                                        </p>
+                                                    ) : (
+                                                        <p className="text-[11px] text-slate-500 mt-1">
+                                                            Ditagihkan per bulan, batalkan kapan saja
+                                                        </p>
+                                                    )}
+                                                </>
                                             )}
                                         </div>
 
@@ -1042,10 +1074,12 @@ print(res.json())`,
                                             className={`w-full py-3.5 rounded-xl text-xs font-bold text-center transition-all cursor-pointer ${
                                                 isRecommended
                                                     ? 'bg-[#1e50ff] hover:bg-[#153ec7] text-white shadow-md shadow-blue-600/25'
+                                                    : isTrialPromo
+                                                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20'
                                                     : 'border-2 border-[#1e50ff] text-[#1e50ff] hover:bg-[#1e50ff] hover:text-white bg-white'
                                             }`}
                                         >
-                                            Mulai dengan {plan.name} →
+                                            {isTrialPromo ? `Coba Gratis ${trialDays} Hari →` : `Mulai dengan ${plan.name} →`}
                                         </button>
                                     </div>
                                 </div>

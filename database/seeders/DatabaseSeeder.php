@@ -93,6 +93,28 @@ class DatabaseSeeder extends Seeder
         ]);
 
         // 3. Create Plans
+        Plan::firstOrCreate(['slug' => 'free-trial-7d'], [
+            'name' => 'Free Trial 7 Hari',
+            'price_monthly' => 0,
+            'price_annually' => 0,
+            'limits' => [
+                'max_devices' => 1,
+                'monthly_message_quota' => 500,
+                'daily_broadcast_limit' => 100,
+                'max_contacts' => 250,
+                'api_rate_limit_per_minute' => 20,
+                'trial_days' => 7,
+            ],
+            'features' => [
+                'webhook_access' => false,
+                'schedule_broadcast' => false,
+                'auto_reply' => true,
+                'spintax_enabled' => false,
+                'is_trial_promo' => true,
+            ],
+            'is_active' => true,
+        ]);
+
         $planStarter = Plan::firstOrCreate(['slug' => 'starter'], [
             'name' => 'Starter Lite',
             'price_monthly' => 99000,
