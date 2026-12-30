@@ -372,4 +372,34 @@ class ApiBridgingTest extends TestCase
         $this->assertStringContainsString('/api/v1/broadcast/create', $content);
         $this->assertStringContainsString('/api/v1/broadcast/1', $content);
     }
+
+    public function test_api_request_logs_prune_deletes_entries_older_than_30_days(): void
+    {
+        $oldLog = ApiRequestLog::create([
+            'workspace_id' => $this->workspace->id,
+            'api_key_id' => $this->apiKey->id,
+            'endpoint' => '/api/v1/quota',
+            'method' => 'GET',
+            'status_code' => 200,
+            'latency_ms' => 15,
+            'ip_address' => '203.0.113.1',
+        ]);
+        $oldLog->forceFill(['created_at' => now()->subDays(45), 'updated_at' => now()->subDays(45)])->saveQuietly();
+
+        $recentLog = ApiRequestLog::create([
+            'workspace_id' => $this->workspace->id,
+            'api_key_id' => $this->apiKey->id,
+            'endpoint' => '/api/v1/quota',
+            'method' => 'GET',
+            'status_code' => 200,
+            'latency_ms' => 12,
+            'ip_address' => '203.0.113.2',
+        ]);
+
+        $this->artisan('model:prune', ['--model' => [ApiRequestLog::class]])
+            ->assertExitCode(0);
+
+        $this->assertDatabaseMissing('api_request_logs', ['id' => $oldLog->id]);
+        $this->assertDatabaseHas('api_request_logs', ['id' => $recentLog->id]);
+    }
 }

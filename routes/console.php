@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ApiRequestLog;
 use App\Services\WhatsApp\BroadcastDispatcher;
 use Illuminate\Foundation\DevCommands;
 use Illuminate\Foundation\Inspiring;
@@ -21,4 +22,8 @@ Schedule::call(fn () => app(BroadcastDispatcher::class)->runDue())
 
 Schedule::command('subscriptions:check-expired')
     ->dailyAt('00:15')
+    ->withoutOverlapping();
+
+Schedule::command('model:prune', ['--model' => [ApiRequestLog::class]])
+    ->dailyAt('01:00')
     ->withoutOverlapping();
