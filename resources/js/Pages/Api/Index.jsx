@@ -211,7 +211,19 @@ print(response.json())`,
         {
             method: 'GET',
             path: '/api/v1/quota',
-            title: 'Cek Sisa Kuota & Status WhatsApp',
+            title: 'Cek Sisa Kuota & Status Langganan',
+            badgeColor: 'bg-sky-600',
+        },
+        {
+            method: 'GET',
+            path: '/api/v1/devices',
+            title: 'Daftar Perangkat Gateway & Status',
+            badgeColor: 'bg-sky-600',
+        },
+        {
+            method: 'GET',
+            path: '/api/v1/messages/{id}',
+            title: 'Cek Status Pengiriman Pesan',
             badgeColor: 'bg-sky-600',
         },
         {
@@ -224,6 +236,12 @@ print(response.json())`,
             method: 'POST',
             path: '/api/v1/messages/send-media',
             title: 'Kirim Lampiran Gambar / Dokumen PDF',
+            badgeColor: 'bg-[#1677ff]',
+        },
+        {
+            method: 'POST',
+            path: '/api/v1/broadcast/create',
+            title: 'Jadwalkan Kampanye Broadcast Massal',
             badgeColor: 'bg-[#1677ff]',
         },
     ];

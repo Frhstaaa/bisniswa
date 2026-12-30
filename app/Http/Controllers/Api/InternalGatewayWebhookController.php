@@ -8,6 +8,7 @@ use App\Models\Device;
 use App\Models\Message;
 use App\Services\AutoReplyService;
 use App\Services\WhatsApp\MessageTracker;
+use App\Services\WhatsApp\WebhookDispatcher;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,7 @@ class InternalGatewayWebhookController extends Controller
     public function __construct(
         protected AutoReplyService $autoReplyService,
         private MessageTracker $tracker,
+        private WebhookDispatcher $webhookDispatcher,
     ) {}
 
     public function messageStatus(Request $request): JsonResponse
@@ -32,7 +34,17 @@ class InternalGatewayWebhookController extends Controller
             'status' => 'required|in:sent,delivered,read,failed',
             'error' => 'nullable|string|max:1000',
         ]);
-        $found = $this->tracker->receipt(Device::findOrFail($data['device_id']), $data['message_id'], $data['status'], $data['error'] ?? null);
+        $device = Device::findOrFail($data['device_id']);
+        $found = $this->tracker->receipt($device, $data['message_id'], $data['status'], $data['error'] ?? null);
+
+        if ($found) {
+            $this->webhookDispatcher->dispatch($device->workspace_id, 'message.status', [
+                'device_id' => $device->id,
+                'external_id' => $data['message_id'],
+                'status' => $data['status'],
+                'error' => $data['error'] ?? null,
+            ]);
+        }
 
         return response()->json(['success' => $found], $found ? 200 : 404);
     }
@@ -114,6 +126,15 @@ class InternalGatewayWebhookController extends Controller
         if (! empty($updates)) {
             $device->update($updates);
             Log::info("Device {$deviceId} status updated via Gateway Webhook: {$device->status}");
+
+            if (in_array($device->status, ['connected', 'disconnected'], true)) {
+                $this->webhookDispatcher->dispatch($device->workspace_id, "device.{$device->status}", [
+                    'device_id' => $device->id,
+                    'name' => $device->name,
+                    'phone_number' => $device->phone_number,
+                    'status' => $device->status,
+                ]);
+            }
         }
 
         return response()->json(['success' => true]);
@@ -198,6 +219,17 @@ class InternalGatewayWebhookController extends Controller
         }
 
         Log::info("Inbound WhatsApp message from {$sender} recorded for Workspace {$workspaceId}");
+
+        $this->webhookDispatcher->dispatch($workspaceId, 'message.received', [
+            'message_id' => $message->id,
+            'external_id' => $message->external_id,
+            'device_id' => $device->id,
+            'sender' => $sender,
+            'sender_name' => $senderName,
+            'message' => $messageContent,
+            'media_url' => $mediaUrl,
+            'is_group' => $request->boolean('is_group'),
+        ]);
 
         // Automatically trigger Auto-Reply / Gemini AI bot with personalization
         $replyResult = null;

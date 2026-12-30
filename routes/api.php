@@ -16,8 +16,11 @@ Route::post('/webhook/meta-whatsapp', [MetaWebhookController::class, 'handle']);
 Route::prefix('v1')->middleware('throttle:api-v1')->group(function () {
     Route::get('/quota', [MessageApiController::class, 'quota']);
     Route::get('/status', [MessageApiController::class, 'quota']);
+    Route::get('/devices', [MessageApiController::class, 'devices']);
+    Route::get('/messages/{id}', [MessageApiController::class, 'showMessage'])->whereNumber('id');
     Route::post('/messages/send', [MessageApiController::class, 'send']);
     Route::post('/messages/send-media', [MessageApiController::class, 'send']);
+    Route::post('/broadcast/create', [MessageApiController::class, 'createBroadcast']);
 });
 
 // Internal Microservice Webhooks (Protected by X-Internal-Secret)

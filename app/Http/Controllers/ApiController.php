@@ -3,8 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\ApiKey;
+use App\Models\ApiRequestLog;
 use App\Models\Device;
 use App\Models\Webhook;
+use App\Rules\SafePublicUrlRule;
+use App\Services\WhatsApp\WebhookDispatcher;
 use App\Traits\HasWorkspaceContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -29,49 +32,21 @@ class ApiController extends Controller
         $webhooks = Webhook::where('workspace_id', $workspace->id)->latest('id')->get();
         $devices = Device::where('workspace_id', $workspace->id)->orderByDesc('status')->get();
 
-        // Sample real/simulated API Request Logs for Developer Experience
-        $apiLogs = [
-            [
-                'id' => 1,
-                'endpoint' => '/api/v1/messages/send',
-                'method' => 'POST',
-                'status_code' => 200,
-                'latency_ms' => 38,
-                'ip_address' => '103.147.154.21',
-                'created_at' => now()->subMinutes(3)->toIso8601String(),
-                'payload_summary' => '{"phone": "+6281234567890", "device_id": 1}',
-            ],
-            [
-                'id' => 2,
-                'endpoint' => '/api/v1/messages/send-media',
-                'method' => 'POST',
-                'status_code' => 200,
-                'latency_ms' => 45,
-                'ip_address' => '103.147.154.21',
-                'created_at' => now()->subMinutes(12)->toIso8601String(),
-                'payload_summary' => '{"phone": "+6281987654321", "media_type": "pdf"}',
-            ],
-            [
-                'id' => 3,
-                'endpoint' => '/api/v1/broadcast/create',
-                'method' => 'POST',
-                'status_code' => 200,
-                'latency_ms' => 62,
-                'ip_address' => '182.253.110.8',
-                'created_at' => now()->subHours(1)->toIso8601String(),
-                'payload_summary' => '{"recipients_count": 1500, "min_delay": 8}',
-            ],
-            [
-                'id' => 4,
-                'endpoint' => '/api/v1/messages/send',
-                'method' => 'POST',
-                'status_code' => 422,
-                'latency_ms' => 21,
-                'ip_address' => '182.253.110.8',
-                'created_at' => now()->subHours(2)->toIso8601String(),
-                'payload_summary' => '{"error": "Nomor WhatsApp tidak valid format"}',
-            ],
-        ];
+        $apiLogs = ApiRequestLog::where('workspace_id', $workspace->id)
+            ->latest('id')
+            ->limit(50)
+            ->get()
+            ->map(fn (ApiRequestLog $log): array => [
+                'id' => $log->id,
+                'endpoint' => $log->endpoint,
+                'method' => $log->method,
+                'status_code' => $log->status_code,
+                'latency_ms' => $log->latency_ms,
+                'ip_address' => $log->ip_address,
+                'created_at' => $log->created_at?->toIso8601String(),
+                'payload_summary' => $log->payload_summary,
+            ])
+            ->values();
 
         $baseUrl = rtrim($request->root() ?: config('app.url', 'https://mardirawa.frahesta.com'), '/').'/api/v1';
 
@@ -89,22 +64,35 @@ class ApiController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:100',
-            'device_id' => 'required|integer|exists:devices,id',
+            'device_id' => 'nullable|integer|exists:devices,id',
+            'ip_whitelist' => 'nullable|string|max:500',
         ]);
 
         $workspace = $this->getWorkspace($request);
-        $device = Device::where('workspace_id', $workspace->id)->findOrFail($validated['device_id']);
+        $deviceId = null;
+        if (! empty($validated['device_id'])) {
+            $device = Device::where('workspace_id', $workspace->id)->findOrFail($validated['device_id']);
+            $deviceId = $device->id;
+        }
+
+        $ipWhitelist = null;
+        if (! empty($validated['ip_whitelist'])) {
+            $ips = array_values(array_filter(array_map('trim', explode(',', $validated['ip_whitelist']))));
+            $validIps = array_values(array_filter($ips, static fn (string $ip): bool => filter_var($ip, FILTER_VALIDATE_IP) !== false));
+            $ipWhitelist = ! empty($validIps) ? $validIps : null;
+        }
 
         $plainKey = 'bk_live_'.Str::random(32);
         $keyHash = hash('sha256', $plainKey);
 
         ApiKey::create([
             'workspace_id' => $workspace->id,
-            'device_id' => $device->id,
+            'device_id' => $deviceId,
             'name' => $validated['name'],
             'key_hash' => $keyHash,
             'prefix' => substr($plainKey, 0, 8),
-            'scopes' => ['messages:send', 'devices:read', 'contacts:sync'],
+            'scopes' => ['messages:send', 'devices:read', 'contacts:sync', 'broadcast:create'],
+            'ip_whitelist' => $ipWhitelist,
         ]);
 
         return redirect()->back()->with('new_api_key', $plainKey);
@@ -122,17 +110,31 @@ class ApiController extends Controller
     public function saveWebhook(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'url' => 'required|url',
+            'url' => ['required', 'url', 'max:500', new SafePublicUrlRule],
+            'events' => ['nullable', 'array'],
+            'events.*' => ['string', 'in:message.received,message.status,device.connected,device.disconnected'],
+            'rotate_secret' => ['nullable', 'boolean'],
+        ], [
+            'url.required' => 'URL Webhook wajib diisi.',
+            'url.url' => 'Format URL Webhook tidak valid.',
         ]);
 
         $workspace = $this->getWorkspace($request);
+        $existing = Webhook::where('workspace_id', $workspace->id)->first();
+        $secret = ($existing && ! empty($existing->secret) && ! $request->boolean('rotate_secret'))
+            ? $existing->secret
+            : Str::random(32);
+
+        $events = ! empty($validated['events'])
+            ? array_values(array_unique($validated['events']))
+            : ['message.received', 'message.status', 'device.connected', 'device.disconnected'];
 
         Webhook::updateOrCreate(
             ['workspace_id' => $workspace->id],
             [
                 'url' => $validated['url'],
-                'secret' => Str::random(32),
-                'events' => ['message.received', 'message.status', 'device.connected', 'device.disconnected'],
+                'secret' => $secret,
+                'events' => $events,
                 'is_active' => true,
             ]
         );
@@ -140,7 +142,7 @@ class ApiController extends Controller
         return redirect()->back()->with('success', 'Endpoint Webhook berhasil disimpan.');
     }
 
-    public function testWebhookPing(Request $request): JsonResponse
+    public function testWebhookPing(Request $request, WebhookDispatcher $webhookDispatcher): JsonResponse
     {
         $workspace = $this->getWorkspace($request);
         $webhook = Webhook::where('workspace_id', $workspace->id)->first();
@@ -152,21 +154,12 @@ class ApiController extends Controller
             ], 422);
         }
 
-        // Simulate real webhook ping dispatch with realistic response
-        $startTime = microtime(true);
-        // Emulate fast socket ping
-        usleep(38000); // 38ms
-        $latencyMs = round((microtime(true) - $startTime) * 1000, 1);
-
-        return response()->json([
-            'success' => true,
-            'target_url' => $webhook->url,
-            'status_code' => 200,
-            'latency_ms' => $latencyMs,
-            'message' => 'Event ping pengujian berhasil dikirim. Server klien merespon HTTP 200 OK.',
-            'event' => 'ping.test',
-            'timestamp' => now()->toIso8601String(),
+        $result = $webhookDispatcher->sendToWebhook($webhook, 'ping.test', [
+            'message' => 'Pengujian koneksi webhook dari dashboard SAPA.',
+            'workspace_name' => $workspace->name,
         ]);
+
+        return response()->json($result, $result['success'] ? 200 : 502);
     }
 
     public function downloadPostmanCollection(Request $request): StreamedResponse
@@ -203,6 +196,34 @@ class ApiController extends Controller
                 ],
             ],
             'item' => [
+                [
+                    'name' => 'Cek Sisa Kuota & Status',
+                    'request' => [
+                        'method' => 'GET',
+                        'header' => [
+                            ['key' => 'Accept', 'value' => 'application/json'],
+                        ],
+                        'url' => [
+                            'raw' => '{{baseUrl}}/api/v1/quota',
+                            'host' => ['{{baseUrl}}'],
+                            'path' => ['api', 'v1', 'quota'],
+                        ],
+                    ],
+                ],
+                [
+                    'name' => 'Daftar Perangkat WhatsApp',
+                    'request' => [
+                        'method' => 'GET',
+                        'header' => [
+                            ['key' => 'Accept', 'value' => 'application/json'],
+                        ],
+                        'url' => [
+                            'raw' => '{{baseUrl}}/api/v1/devices',
+                            'host' => ['{{baseUrl}}'],
+                            'path' => ['api', 'v1', 'devices'],
+                        ],
+                    ],
+                ],
                 [
                     'name' => 'Kirim Pesan Teks (OTP / Notifikasi)',
                     'request' => [
@@ -246,6 +267,20 @@ class ApiController extends Controller
                             'raw' => '{{baseUrl}}/api/v1/messages/send-media',
                             'host' => ['{{baseUrl}}'],
                             'path' => ['api', 'v1', 'messages', 'send-media'],
+                        ],
+                    ],
+                ],
+                [
+                    'name' => 'Cek Status Pengiriman Pesan',
+                    'request' => [
+                        'method' => 'GET',
+                        'header' => [
+                            ['key' => 'Accept', 'value' => 'application/json'],
+                        ],
+                        'url' => [
+                            'raw' => '{{baseUrl}}/api/v1/messages/1',
+                            'host' => ['{{baseUrl}}'],
+                            'path' => ['api', 'v1', 'messages', '1'],
                         ],
                     ],
                 ],
