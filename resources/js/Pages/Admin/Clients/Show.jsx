@@ -2,6 +2,7 @@ import React from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import { motion } from 'framer-motion';
 import AppLayout from '../../../Layouts/AppLayout';
+import { useConfirm } from '../../../Components/ui/ConfirmDialog';
 import {
     ArrowLeft,
     Building2,
@@ -22,6 +23,7 @@ import { Button } from '../../../Components/ui/button';
 import { Separator } from '../../../Components/ui/separator';
 
 export default function ClientShow({ client = {} }) {
+    const confirm = useConfirm();
     const sub = client?.subscription || {};
     const plan = sub.plan || {};
     const devicesList = Array.isArray(client?.devices)
@@ -31,9 +33,15 @@ export default function ClientShow({ client = {} }) {
         ? client.users
         : (Array.isArray(client?.users?.data) ? client.users.data : Object.values(client?.users || {}));
 
-    const handleToggleStatus = () => {
+    const handleToggleStatus = async () => {
         const action = client.is_active ? 'menonaktifkan (suspend)' : 'mengaktifkan kembali';
-        if (confirm(`Apakah Anda yakin ingin ${action} workspace ini?`)) {
+        const ok = await confirm({
+            title: client.is_active ? 'Nonaktifkan Workspace' : 'Aktifkan Workspace',
+            description: `Apakah Anda yakin ingin ${action} workspace "${client.name}"?`,
+            confirmLabel: client.is_active ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan',
+            variant: client.is_active ? 'danger' : 'primary',
+        });
+        if (ok) {
             router.post(`/admin/clients/${client.id}/toggle-status`);
         }
     };
@@ -53,7 +61,7 @@ export default function ClientShow({ client = {} }) {
                         </Link>
                         <div>
                             <div className="flex items-center gap-2.5 flex-wrap">
-                                <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                                     {client.name}
                                 </h1>
                                 {client.is_active ? (

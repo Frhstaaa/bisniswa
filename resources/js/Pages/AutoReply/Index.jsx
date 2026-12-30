@@ -3,6 +3,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import AppLayout from '../../Layouts/AppLayout';
 import ModalPortal from '../../Components/ui/ModalPortal';
+import { useConfirm } from '../../Components/ui/ConfirmDialog';
 import { Card } from '../../Components/ui/card';
 import { Button } from '../../Components/ui/button';
 import { Badge } from '../../Components/ui/badge';
@@ -66,6 +67,7 @@ export default function AutoReplyIndex({
     aiConfig = {},
     stats = {},
 }) {
+    const confirm = useConfirm();
     const safeAutoReplies = Array.isArray(autoReplies)
         ? autoReplies
         : (Array.isArray(autoReplies?.data) ? autoReplies.data : Object.values(autoReplies || {}));
@@ -332,8 +334,14 @@ export default function AutoReplyIndex({
         router.post(`/auto-reply/${id}/toggle`, {}, { preserveScroll: true });
     };
 
-    const handleDeleteRule = (id) => {
-        if (confirm('Apakah Anda yakin ingin menghapus aturan auto-reply ini?')) {
+    const handleDeleteRule = async (id) => {
+        const ok = await confirm({
+            title: 'Hapus Aturan Auto-Reply',
+            description: 'Apakah Anda yakin ingin menghapus aturan auto-reply ini?',
+            confirmLabel: 'Ya, Hapus',
+            variant: 'danger',
+        });
+        if (ok) {
             router.delete(`/auto-reply/${id}`, { preserveScroll: true });
         }
     };
@@ -343,13 +351,19 @@ export default function AutoReplyIndex({
     const [seedMode, setSeedMode] = useState('replace');
     const [isSeeding, setIsSeeding] = useState(false);
 
-    const handleSeedIndustry = (industryKey = selectedIndustry, mode = seedMode) => {
+    const handleSeedIndustry = async (industryKey = selectedIndustry, mode = seedMode) => {
         const industryName = industryTemplates.find((t) => t.id === industryKey)?.title || industryKey;
-        const confirmMsg = mode === 'replace'
-            ? `Muat template ${industryName}?\nPerhatian: Aturan lama akan digantikan dengan paket template ini.`
-            : `Tambahkan aturan template ${industryName} ke daftar aturan yang ada?`;
+        const ok = await confirm({
+            title: `Muat Template ${industryName}`,
+            description:
+                mode === 'replace'
+                    ? `Perhatian: Aturan lama akan digantikan dengan paket template ${industryName}.`
+                    : `Tambahkan aturan template ${industryName} ke daftar aturan yang ada?`,
+            confirmLabel: mode === 'replace' ? 'Ganti dengan Template' : 'Tambahkan Template',
+            variant: mode === 'replace' ? 'danger' : 'primary',
+        });
 
-        if (confirm(confirmMsg)) {
+        if (ok) {
             setIsSeeding(true);
             router.post(
                 '/auto-reply/seed-templates',
@@ -1965,7 +1979,7 @@ export default function AutoReplyIndex({
                     >
                         <span className="relative flex h-2.5 w-2.5">
                             <span className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${isMasterOn ? 'bg-emerald-400' : 'bg-amber-400'}`}></span>
-                            <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${isMasterOn ? 'bg-[#e6f4ff]0' : 'bg-amber-500'}`}></span>
+                            <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${isMasterOn ? 'bg-emerald-500' : 'bg-amber-500'}`}></span>
                         </span>
                         <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
                         <span>Uji Simulator Bot</span>

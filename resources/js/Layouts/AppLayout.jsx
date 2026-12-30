@@ -110,7 +110,7 @@ export default function AppLayout({ children, title }) {
         {
             title: 'IKHTISAR UTAMA',
             items: [
-                { label: 'Dashboard Operasional', href: '/dashboard', icon: LayoutDashboard, active: url === '/dashboard' || url === '/', badge: 'Live' },
+                { label: 'Dashboard Operasional', href: '/dashboard', icon: LayoutDashboard, active: url === '/dashboard' || url === '/' },
             ],
         },
         {
@@ -121,7 +121,7 @@ export default function AppLayout({ children, title }) {
                 { label: 'Live Chat & Inbox', href: '/inbox', icon: MessageSquare, active: url.startsWith('/inbox') },
                 { label: 'Log Pesan', href: '/message-log', icon: Receipt, active: url.startsWith('/message-log') },
                 { label: 'Database Kontak CRM', href: '/contacts', icon: Users, active: url.startsWith('/contacts') },
-                { label: 'Otomasi & Asisten AI', href: '/auto-reply', icon: Sparkles, active: url.startsWith('/auto-reply'), badge: 'AI' },
+                { label: 'Otomasi & Asisten AI', href: '/auto-reply', icon: Sparkles, active: url.startsWith('/auto-reply') },
             ],
         },
         {
@@ -133,7 +133,7 @@ export default function AppLayout({ children, title }) {
         {
             title: 'LANGGANAN & PENGATURAN',
             items: [
-                { label: 'Paket & Kuota Layanan', href: '/subscriptions', icon: CreditCard, active: url.startsWith('/subscriptions'), badge: 'Pro' },
+                { label: 'Paket & Kuota Layanan', href: '/subscriptions', icon: CreditCard, active: url.startsWith('/subscriptions') },
                 { label: 'Keamanan & Akun', href: '/profile', icon: User, active: url.startsWith('/profile') },
             ],
         },
@@ -144,7 +144,7 @@ export default function AppLayout({ children, title }) {
         {
             title: 'DASHBOARD & STATISTIK',
             items: [
-                { label: 'Ikhtisar Eksekutif', href: '/admin/dashboard', icon: LayoutDashboard, active: url === '/admin/dashboard' || url === '/admin', badge: 'SaaS', show: true },
+                { label: 'Ikhtisar Eksekutif', href: '/admin/dashboard', icon: LayoutDashboard, active: url === '/admin/dashboard' || url === '/admin', show: true },
             ],
         },
         {
@@ -152,21 +152,21 @@ export default function AppLayout({ children, title }) {
             items: [
                 { label: 'Klien & Workspace', href: '/admin/clients', icon: Users, active: url.startsWith('/admin/clients'), show: perms.can_manage_clients },
                 { label: 'Langganan & Durasi', href: '/admin/subscriptions', icon: Calendar, active: url.startsWith('/admin/subscriptions'), show: perms.can_manage_subscriptions || isSuperAdmin },
-                { label: 'Pembayaran & Invoice', href: '/admin/payments', icon: Receipt, active: url.startsWith('/admin/payments'), badge: 'Verifikasi', show: perms.can_manage_payments },
-                { label: 'Kelola Paket (Plans)', href: '/admin/plans', icon: Package, active: url.startsWith('/admin/plans'), badge: 'Katalog', show: perms.can_manage_plans },
+                { label: 'Pembayaran & Invoice', href: '/admin/payments', icon: Receipt, active: url.startsWith('/admin/payments'), show: perms.can_manage_payments },
+                { label: 'Kelola Paket (Plans)', href: '/admin/plans', icon: Package, active: url.startsWith('/admin/plans'), show: perms.can_manage_plans },
             ],
         },
         {
             title: 'TIM & OTORISASI',
             items: [
-                { label: 'Tim & Akses RBAC', href: '/admin/staff', icon: ShieldCheck, active: url.startsWith('/admin/staff'), badge: 'Staff', show: perms.can_manage_staff },
+                { label: 'Tim & Akses RBAC', href: '/admin/staff', icon: ShieldCheck, active: url.startsWith('/admin/staff'), show: perms.can_manage_staff },
                 { label: 'Keamanan 2FA', href: '/admin/security', icon: ShieldCheck, active: url.startsWith('/admin/security'), show: true },
             ],
         },
         {
             title: 'INFRASTRUKTUR SISTEM',
             items: [
-                { label: 'Node Microservices', href: '/admin/gateways', icon: Cpu, active: url.startsWith('/admin/gateways'), badge: 'Online', show: perms.can_manage_gateways },
+                { label: 'Node Microservices', href: '/admin/gateways', icon: Cpu, active: url.startsWith('/admin/gateways'), show: perms.can_manage_gateways },
                 { label: 'Pengaturan Produksi', href: '/admin/settings', icon: Settings, active: url.startsWith('/admin/settings'), show: perms.can_manage_settings },
             ],
         },

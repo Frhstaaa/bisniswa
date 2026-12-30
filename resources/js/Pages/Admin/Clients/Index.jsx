@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AppLayout from '../../../Layouts/AppLayout';
+import { useConfirm } from '../../../Components/ui/ConfirmDialog';
 import {
     Users,
     Search,
@@ -28,6 +29,7 @@ import {
 } from '../../../Components/ui/table';
 
 export default function ClientsIndex({ clients = {}, filters = {}, totalClients = 0, activeClients = 0 }) {
+    const confirm = useConfirm();
     const clientsList = Array.isArray(clients?.data) ? clients.data : (Array.isArray(clients) ? clients : Object.values(clients?.data || clients || {}));
     const [searchTerm, setSearchTerm] = useState(filters?.search || '');
     const [selectedStatus, setSelectedStatus] = useState(filters?.status || 'all');
@@ -40,9 +42,15 @@ export default function ClientsIndex({ clients = {}, filters = {}, totalClients 
         }, { preserveState: true });
     };
 
-    const handleToggleStatus = (clientId, currentStatus) => {
+    const handleToggleStatus = async (clientId, currentStatus) => {
         const action = currentStatus ? 'menonaktifkan (suspend)' : 'mengaktifkan kembali';
-        if (confirm(`Apakah Anda yakin ingin ${action} workspace ini?`)) {
+        const ok = await confirm({
+            title: currentStatus ? 'Nonaktifkan Workspace' : 'Aktifkan Workspace',
+            description: `Apakah Anda yakin ingin ${action} workspace ini?`,
+            confirmLabel: currentStatus ? 'Ya, Nonaktifkan' : 'Ya, Aktifkan',
+            variant: currentStatus ? 'danger' : 'primary',
+        });
+        if (ok) {
             router.post(`/admin/clients/${clientId}/toggle-status`);
         }
     };
@@ -56,7 +64,7 @@ export default function ClientsIndex({ clients = {}, filters = {}, totalClients 
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
                     <div className="space-y-1">
                         <div className="flex items-center gap-2.5 flex-wrap">
-                            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
                                 <Users className="w-6 h-6 text-emerald-600 shrink-0" />
                                 <span>Manajemen Klien & Multi-Tenant</span>
                             </h1>

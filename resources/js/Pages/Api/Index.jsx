@@ -3,6 +3,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import AppLayout from '../../Layouts/AppLayout';
 import ModalPortal from '../../Components/ui/ModalPortal';
+import { useConfirm } from '../../Components/ui/ConfirmDialog';
 import {
     Code2,
     Key,
@@ -52,6 +53,7 @@ export default function ApiIndex({
     baseUrl: serverBaseUrl,
 }) {
     const { flash } = usePage().props;
+    const confirm = useConfirm();
     const [keyName, setKeyName] = useState('Production ERP Backend');
     const [ipWhitelist, setIpWhitelist] = useState('');
     const [selectedDeviceId, setSelectedDeviceId] = useState(
@@ -176,8 +178,14 @@ print(response.json())`,
         });
     };
 
-    const handleDeleteKey = (id, name) => {
-        if (confirm(`Apakah Anda yakin ingin menghapus / mencabut API Key "${name}"? Token ini tidak akan dapat digunakan lagi untuk memanggil REST API.`)) {
+    const handleDeleteKey = async (id, name) => {
+        const ok = await confirm({
+            title: 'Cabut API Key',
+            description: `Apakah Anda yakin ingin menghapus / mencabut API Key "${name}"? Token ini tidak akan dapat digunakan lagi untuk memanggil REST API.`,
+            confirmLabel: 'Ya, Cabut Key',
+            variant: 'danger',
+        });
+        if (ok) {
             router.delete(`/api-access/keys/${id}`, {
                 preserveScroll: true,
             });
@@ -530,7 +538,7 @@ print(response.json())`,
                                                                         >
                                                                             <span
                                                                                 className={`w-1.5 h-1.5 rounded-full ${
-                                                                                    isConnected ? 'bg-[#e6f4ff]0' : 'bg-amber-400'
+                                                                                    isConnected ? 'bg-emerald-500' : 'bg-amber-400'
                                                                                 }`}
                                                                             />
                                                                             {isConnected ? 'Aktif' : 'Offline'}
@@ -759,7 +767,7 @@ print(response.json())`,
                                     <div className="flex items-center gap-1.5">
                                         <div className="w-2.5 h-2.5 rounded-full bg-rose-500/80" />
                                         <div className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
-                                        <div className="w-2.5 h-2.5 rounded-full bg-[#e6f4ff]0/80" />
+                                        <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
                                     </div>
                                     <span className="text-[11px] font-mono text-[#8c8c8c] ml-1.5 font-medium">
                                         POST /messages/send
@@ -802,7 +810,7 @@ print(response.json())`,
                                             onClick={() => setActiveLangTab(tab.id)}
                                             className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer ${
                                                 isActive
-                                                    ? 'bg-[#e6f4ff]0/20 text-emerald-400 border border-[#1677ff]/40'
+                                                    ? 'bg-[#1677ff]/20 text-[#91caff] border border-[#1677ff]/40'
                                                     : 'text-[#8c8c8c] hover:text-slate-200 hover:bg-slate-800/50'
                                             }`}
                                         >

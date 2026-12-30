@@ -78,7 +78,7 @@ export default function SettingsIndex({ settings }) {
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
                     <div className="space-y-1">
                         <div className="flex items-center gap-2.5 flex-wrap">
-                            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
                                 <Settings className="w-6 h-6 text-emerald-600 shrink-0" />
                                 <span>Pengaturan Sistem Siap Produksi</span>
                             </h1>

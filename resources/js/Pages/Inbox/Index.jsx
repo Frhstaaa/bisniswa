@@ -473,7 +473,7 @@ export default function InboxIndex({
 
                         {devices.length > 0 ? (
                             <span className="inline-flex items-center gap-1.5 bg-[#e6f4ff] text-[#1677ff] border border-[#91caff] px-2.5 py-1 rounded-full text-xs font-medium">
-                                <span className="w-2 h-2 rounded-full bg-[#e6f4ff]0 animate-pulse" />
+                                <span className="w-2 h-2 rounded-full bg-[#1677ff] animate-pulse" />
                                 <span>{devices.length} Gateway Aktif</span>
                             </span>
                         ) : (

@@ -3,6 +3,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { motion } from 'framer-motion';
 import AppLayout from '../../Layouts/AppLayout';
 import ModalPortal from '../../Components/ui/ModalPortal';
+import { useConfirm } from '../../Components/ui/ConfirmDialog';
 import { Card } from '../../Components/ui/card';
 import { Button } from '../../Components/ui/button';
 import {
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 
 export default function ContactsIndex({ groups, contacts, filters, stats }) {
+    const confirm = useConfirm();
     const [searchQuery, setSearchQuery] = useState(filters.search || '');
     const [selectedGroup, setSelectedGroup] = useState(filters.group_id || '');
 
@@ -258,14 +260,26 @@ export default function ContactsIndex({ groups, contacts, filters, stats }) {
     };
 
     // Delete Handlers
-    const handleDeleteContact = (id, name = 'kontak ini') => {
-        if (confirm(`Apakah Anda yakin ingin menghapus kontak "${name}"?`)) {
+    const handleDeleteContact = async (id, name = 'kontak ini') => {
+        const ok = await confirm({
+            title: 'Hapus Kontak',
+            description: `Apakah Anda yakin ingin menghapus kontak "${name}"?`,
+            confirmLabel: 'Ya, Hapus',
+            variant: 'danger',
+        });
+        if (ok) {
             router.delete(`/contacts/${id}`);
         }
     };
 
-    const handleDeleteGroup = (id, name) => {
-        if (confirm(`Hapus grup "${name}"? Kontak di dalamnya tidak akan terhapus, hanya dilepas dari grup.`)) {
+    const handleDeleteGroup = async (id, name) => {
+        const ok = await confirm({
+            title: 'Hapus Grup Kontak',
+            description: `Hapus grup "${name}"? Kontak di dalamnya tidak akan terhapus, hanya dilepas dari grup.`,
+            confirmLabel: 'Ya, Hapus Grup',
+            variant: 'danger',
+        });
+        if (ok) {
             router.delete(`/contacts/groups/${id}`);
         }
     };

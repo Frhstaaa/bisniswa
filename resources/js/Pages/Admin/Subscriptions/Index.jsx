@@ -3,6 +3,7 @@ import { Head, router, useForm } from '@inertiajs/react';
 import { motion } from 'framer-motion';
 import AppLayout from '../../../Layouts/AppLayout';
 import ModalPortal from '../../../Components/ui/ModalPortal';
+import { useConfirm } from '../../../Components/ui/ConfirmDialog';
 import {
     Calendar,
     Plus,
@@ -32,6 +33,7 @@ import {
 } from '../../../Components/ui/table';
 
 export default function SubscriptionsIndex({ subscriptions = {}, audits = [] }) {
+    const confirm = useConfirm();
     const subscriptionsList = Array.isArray(subscriptions?.data)
         ? subscriptions.data
         : (Array.isArray(subscriptions) ? subscriptions : Object.values(subscriptions?.data || subscriptions || {}));
@@ -105,9 +107,15 @@ export default function SubscriptionsIndex({ subscriptions = {}, audits = [] }) 
         });
     };
 
-    const handleTogglePause = (subId, currentStatus) => {
+    const handleTogglePause = async (subId, currentStatus) => {
         const action = currentStatus === 'paused' ? 'mengaktifkan kembali' : 'menjeda (pause)';
-        if (confirm(`Apakah Anda yakin ingin ${action} langganan ini?`)) {
+        const ok = await confirm({
+            title: currentStatus === 'paused' ? 'Aktifkan Langganan' : 'Jeda Langganan',
+            description: `Apakah Anda yakin ingin ${action} langganan ini?`,
+            confirmLabel: currentStatus === 'paused' ? 'Ya, Aktifkan' : 'Ya, Jeda',
+            variant: currentStatus === 'paused' ? 'primary' : 'danger',
+        });
+        if (ok) {
             router.post('/admin/subscriptions/toggle-pause', {
                 subscription_id: subId,
                 reason: `Status diubah menjadi ${action} oleh Super Admin`,
@@ -127,7 +135,7 @@ export default function SubscriptionsIndex({ subscriptions = {}, audits = [] }) 
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
                     <div className="space-y-1">
                         <div className="flex items-center gap-2.5 flex-wrap">
-                            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
                                 <Calendar className="w-6 h-6 text-emerald-600 shrink-0" />
                                 <span>Manajemen Langganan & Durasi Fleksibel</span>
                             </h1>
@@ -160,7 +168,7 @@ export default function SubscriptionsIndex({ subscriptions = {}, audits = [] }) 
                             </div>
                         </CardHeader>
                         <CardContent className="pt-0 px-4 pb-4">
-                            <div className="text-2xl font-black text-slate-900 tracking-tight">
+                            <div className="text-2xl font-bold text-slate-900 tracking-tight">
                                 {subscriptions?.total || subscriptions?.data?.length || 0} Workspace
                             </div>
                             <p className="text-[11px] text-slate-500 mt-1">
@@ -179,7 +187,7 @@ export default function SubscriptionsIndex({ subscriptions = {}, audits = [] }) 
                             </div>
                         </CardHeader>
                         <CardContent className="pt-0 px-4 pb-4">
-                            <div className="text-2xl font-black text-amber-800 tracking-tight">
+                            <div className="text-2xl font-bold text-amber-800 tracking-tight">
                                 {graceCount} Tenant
                             </div>
                             <p className="text-[11px] text-slate-500 mt-1">
@@ -198,7 +206,7 @@ export default function SubscriptionsIndex({ subscriptions = {}, audits = [] }) 
                             </div>
                         </CardHeader>
                         <CardContent className="pt-0 px-4 pb-4">
-                            <div className="text-2xl font-black text-emerald-700 tracking-tight">
+                            <div className="text-2xl font-bold text-emerald-700 tracking-tight">
                                 100% Fleksibel
                             </div>
                             <p className="text-[11px] text-slate-500 mt-1">

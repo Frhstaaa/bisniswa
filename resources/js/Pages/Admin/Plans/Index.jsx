@@ -171,7 +171,7 @@ export default function AdminPlansIndex({ plans, metrics = {}, filters = {} }) {
                                 <Package className="w-5 h-5" />
                             </span>
                             <div>
-                                <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                                     Katalog & Pengatur Paket SaaS
                                 </h1>
                                 <p className="text-xs text-slate-500">
@@ -198,7 +198,7 @@ export default function AdminPlansIndex({ plans, metrics = {}, filters = {} }) {
                             <Package className="w-4 h-4 text-slate-400" />
                         </CardHeader>
                         <CardContent className="pt-0">
-                            <div className="text-2xl font-black text-slate-900">{metrics.total_plans}</div>
+                            <div className="text-2xl font-bold text-slate-900">{metrics.total_plans}</div>
                             <p className="text-[11px] text-slate-500 mt-0.5">Tersedia di sistem</p>
                         </CardContent>
                     </Card>
@@ -209,7 +209,7 @@ export default function AdminPlansIndex({ plans, metrics = {}, filters = {} }) {
                             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                         </CardHeader>
                         <CardContent className="pt-0">
-                            <div className="text-2xl font-black text-emerald-700">{metrics.active_plans}</div>
+                            <div className="text-2xl font-bold text-emerald-700">{metrics.active_plans}</div>
                             <p className="text-[11px] text-slate-500 mt-0.5">Tayang di Landing Page</p>
                         </CardContent>
                     </Card>
@@ -220,7 +220,7 @@ export default function AdminPlansIndex({ plans, metrics = {}, filters = {} }) {
                             <XCircle className="w-4 h-4 text-slate-400" />
                         </CardHeader>
                         <CardContent className="pt-0">
-                            <div className="text-2xl font-black text-slate-600">{metrics.inactive_plans}</div>
+                            <div className="text-2xl font-bold text-slate-600">{metrics.inactive_plans}</div>
                             <p className="text-[11px] text-slate-500 mt-0.5">Disembunyikan dari publik</p>
                         </CardContent>
                     </Card>
@@ -231,7 +231,7 @@ export default function AdminPlansIndex({ plans, metrics = {}, filters = {} }) {
                             <Users className="w-4 h-4 text-amber-600" />
                         </CardHeader>
                         <CardContent className="pt-0">
-                            <div className="text-2xl font-black text-amber-700">{metrics.total_subscribers}</div>
+                            <div className="text-2xl font-bold text-amber-700">{metrics.total_subscribers}</div>
                             <p className="text-[11px] text-slate-500 mt-0.5">Tenant aktif berlangganan</p>
                         </CardContent>
                     </Card>
@@ -305,7 +305,7 @@ export default function AdminPlansIndex({ plans, metrics = {}, filters = {} }) {
                                         <CardHeader className="pb-3 border-b border-slate-100 flex flex-row items-start justify-between gap-2">
                                             <div>
                                                 <div className="flex items-center gap-2">
-                                                    <CardTitle className="text-lg font-black text-slate-900">{plan.name}</CardTitle>
+                                                    <CardTitle className="text-lg font-bold text-slate-900">{plan.name}</CardTitle>
                                                     {plan.is_active ? (
                                                         <Badge variant="emerald" className="text-[10px] font-bold">Aktif</Badge>
                                                     ) : (
@@ -340,7 +340,7 @@ export default function AdminPlansIndex({ plans, metrics = {}, filters = {} }) {
                                         {/* Pricing block */}
                                         <div className="p-4 bg-slate-50/70 border-b border-slate-100 flex items-baseline justify-between">
                                             <div>
-                                                <div className="text-xl font-black text-emerald-800">
+                                                <div className="text-xl font-bold text-emerald-800">
                                                     {formatRupiah(plan.price_monthly)}
                                                     <span className="text-xs font-normal text-slate-500"> /bln</span>
                                                 </div>
@@ -461,7 +461,7 @@ export default function AdminPlansIndex({ plans, metrics = {}, filters = {} }) {
                             initial={{ opacity: 0, scale: 0.95 }}
                             animate={{ opacity: 1, scale: 1 }}
                             exit={{ opacity: 0, scale: 0.95 }}
-                            className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]"
+                            className="w-full max-w-2xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]"
                         >
                             <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
                                 <div className="flex items-center gap-2.5">

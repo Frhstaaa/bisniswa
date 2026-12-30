@@ -3,6 +3,7 @@ import { createInertiaApp, router } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import { createRoot } from 'react-dom/client';
 import { MotionConfig } from 'framer-motion';
+import { ConfirmProvider } from './Components/ui/ConfirmDialog';
 
 const appName = import.meta.env.VITE_APP_NAME || 'SAPA';
 
@@ -35,7 +36,9 @@ createInertiaApp({
         const root = createRoot(el);
         root.render(
             <MotionConfig reducedMotion="user">
-                <App {...props} />
+                <ConfirmProvider>
+                    <App {...props} />
+                </ConfirmProvider>
             </MotionConfig>
         );
     },

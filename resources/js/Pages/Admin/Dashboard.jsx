@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Head, Link, router } from '@inertiajs/react';
 import AppLayout from '../../Layouts/AppLayout';
+import { useConfirm } from '../../Components/ui/ConfirmDialog';
 import {
     Smartphone,
     Send,
@@ -38,6 +39,7 @@ export default function AdminDashboard({
     recentPayments = [],
     recentClients = [],
 }) {
+    const confirm = useConfirm();
     const [incomeView, setIncomeView] = useState('week'); // 'week' | 'month'
 
     const paymentsList = Array.isArray(recentPayments)
@@ -60,8 +62,14 @@ export default function AdminDashboard({
         }).format(val || 0);
     };
 
-    const handleQuickApprove = (paymentId, invoiceNo) => {
-        if (confirm(`Setujui pelunasan Invoice ${invoiceNo}? Ini akan otomatis mengaktifkan langganan dan menambahkan kuota klien.`)) {
+    const handleQuickApprove = async (paymentId, invoiceNo) => {
+        const ok = await confirm({
+            title: `Setujui Invoice ${invoiceNo}`,
+            description: 'Tindakan ini akan otomatis mengaktifkan langganan dan menambahkan kuota pesan klien.',
+            confirmLabel: 'Ya, Setujui Pelunasan',
+            variant: 'primary',
+        });
+        if (ok) {
             router.post(`/admin/payments/${paymentId}/approve`);
         }
     };

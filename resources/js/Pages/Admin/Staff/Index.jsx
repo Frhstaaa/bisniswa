@@ -305,7 +305,7 @@ export default function AdminStaffIndex({
                         </span>
                         <div>
                             <div className="flex items-center gap-2">
-                                <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                                <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                                     Manajemen Tim & Akses RBAC Dinamis
                                 </h1>
                                 <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-semibold">
@@ -403,7 +403,7 @@ export default function AdminStaffIndex({
                                     <Users className="w-4 h-4 text-slate-400" />
                                 </CardHeader>
                                 <CardContent className="pt-0">
-                                    <div className="text-2xl font-black text-slate-900">{metrics.total_staff || staffList.length}</div>
+                                    <div className="text-2xl font-bold text-slate-900">{metrics.total_staff || staffList.length}</div>
                                     <p className="text-[11px] text-slate-500 mt-0.5">Pengguna Internal SaaS</p>
                                 </CardContent>
                             </Card>
@@ -414,7 +414,7 @@ export default function AdminStaffIndex({
                                     <Sliders className="w-4 h-4 text-indigo-600" />
                                 </CardHeader>
                                 <CardContent className="pt-0">
-                                    <div className="text-2xl font-black text-indigo-800">{rolesList.length}</div>
+                                    <div className="text-2xl font-bold text-indigo-800">{rolesList.length}</div>
                                     <p className="text-[11px] text-indigo-700 mt-0.5">Grup Peran Aktif</p>
                                 </CardContent>
                             </Card>
@@ -425,7 +425,7 @@ export default function AdminStaffIndex({
                                     <ShieldCheck className="w-4 h-4 text-emerald-600" />
                                 </CardHeader>
                                 <CardContent className="pt-0">
-                                    <div className="text-2xl font-black text-emerald-800">{metrics.admin_count || 0}</div>
+                                    <div className="text-2xl font-bold text-emerald-800">{metrics.admin_count || 0}</div>
                                     <p className="text-[11px] text-emerald-700 mt-0.5">Operasional Penuh</p>
                                 </CardContent>
                             </Card>
@@ -436,7 +436,7 @@ export default function AdminStaffIndex({
                                     <TrendingUp className="w-4 h-4 text-blue-600" />
                                 </CardHeader>
                                 <CardContent className="pt-0">
-                                    <div className="text-2xl font-black text-blue-800">
+                                    <div className="text-2xl font-bold text-blue-800">
                                         {(metrics.marketing_count || 0) + (metrics.support_count || 0)}
                                     </div>
                                     <p className="text-[11px] text-blue-700 mt-0.5">Billing & Bantuan</p>
@@ -660,7 +660,7 @@ export default function AdminStaffIndex({
                                         <CardHeader className="p-4 pb-3 border-b border-slate-100 flex flex-row items-start justify-between gap-2">
                                             <div className="space-y-1">
                                                 <div className="flex items-center gap-2">
-                                                    <h3 className="font-black text-slate-900 text-sm">{role.name}</h3>
+                                                    <h3 className="font-bold text-slate-900 text-sm">{role.name}</h3>
                                                     <Badge className={`border text-[9px] px-2 py-0.2 font-semibold ${badgeColorClasses}`}>
                                                         {role.slug}
                                                     </Badge>

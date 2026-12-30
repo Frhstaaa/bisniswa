@@ -2,6 +2,7 @@ import React from 'react';
 import { Head, router } from '@inertiajs/react';
 import { motion } from 'framer-motion';
 import AppLayout from '../../../Layouts/AppLayout';
+import { useConfirm } from '../../../Components/ui/ConfirmDialog';
 import {
     Cpu,
     Activity,
@@ -27,9 +28,16 @@ import {
 } from '../../../Components/ui/table';
 
 export default function GatewaysIndex({ devices = {}, stats = {} }) {
+    const confirm = useConfirm();
     const devicesList = Array.isArray(devices?.data) ? devices.data : (Array.isArray(devices) ? devices : Object.values(devices?.data || devices || {}));
-    const handleRestartEngine = (engineName) => {
-        if (confirm(`Apakah Anda yakin ingin me-restart worker cluster [${engineName}]?`)) {
+    const handleRestartEngine = async (engineName) => {
+        const ok = await confirm({
+            title: `Restart Cluster ${engineName}`,
+            description: `Apakah Anda yakin ingin me-restart worker cluster [${engineName}]? Koneksi aktif mungkin terputus sebentar.`,
+            confirmLabel: 'Ya, Restart Engine',
+            variant: 'danger',
+        });
+        if (ok) {
             router.post('/admin/gateways/restart', { engine: engineName });
         }
     };
@@ -43,7 +51,7 @@ export default function GatewaysIndex({ devices = {}, stats = {} }) {
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
                     <div className="space-y-1">
                         <div className="flex items-center gap-2.5 flex-wrap">
-                            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
                                 <Cpu className="w-6 h-6 text-emerald-600 shrink-0" />
                                 <span>WhatsApp Gateway Microservices & Nodes</span>
                             </h1>
@@ -104,7 +112,7 @@ export default function GatewaysIndex({ devices = {}, stats = {} }) {
                             </span>
                         </CardHeader>
                         <CardContent className="pt-0 px-4 pb-4 space-y-1">
-                            <div className="text-2xl font-black text-slate-900">
+                            <div className="text-2xl font-bold text-slate-900">
                                 {stats.baileys_connected ?? stats.wwebjs_connected} <span className="text-xs font-normal text-slate-500">instance aktif</span>
                             </div>
                             <p className="text-[11px] text-slate-500">

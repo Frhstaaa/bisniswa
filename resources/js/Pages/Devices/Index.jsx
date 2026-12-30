@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import AppLayout from '../../Layouts/AppLayout';
 import QrScanModal from '../../Components/QrScanModal';
 import ModalPortal from '../../Components/ui/ModalPortal';
+import { useConfirm } from '../../Components/ui/ConfirmDialog';
 import {
     Smartphone,
     Plus,
@@ -28,6 +29,7 @@ import { Button } from '../../Components/ui/button';
 import CountUp from '../../Components/ui/CountUp';
 
 export default function DevicesIndex({ workspace, devices = [], subscription, plan, maxDevices = 1, canAddDevice = true }) {
+    const confirm = useConfirm();
     const maxAllowed = maxDevices || (subscription?.plan?.limits?.max_devices ?? 1);
     const isLimitReached = (devices?.length || 0) >= maxAllowed;
 
@@ -109,8 +111,14 @@ export default function DevicesIndex({ workspace, devices = [], subscription, pl
         router.post(`/devices/${id}/rescan`, {}, { preserveScroll: true });
     };
 
-    const handleDelete = (id, name) => {
-        if (confirm(`Apakah Anda yakin ingin memutuskan dan menghapus perangkat "${name}"?`)) {
+    const handleDelete = async (id, name) => {
+        const ok = await confirm({
+            title: 'Hapus Perangkat Gateway',
+            description: `Apakah Anda yakin ingin memutuskan sesi dan menghapus perangkat "${name}"?`,
+            confirmLabel: 'Ya, Hapus',
+            variant: 'danger',
+        });
+        if (ok) {
             router.delete(`/devices/${id}`, { preserveScroll: true });
         }
     };

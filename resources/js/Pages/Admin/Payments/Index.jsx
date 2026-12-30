@@ -3,6 +3,7 @@ import { Head, Link, router, useForm } from '@inertiajs/react';
 import { motion } from 'framer-motion';
 import AppLayout from '../../../Layouts/AppLayout';
 import ModalPortal from '../../../Components/ui/ModalPortal';
+import { useConfirm } from '../../../Components/ui/ConfirmDialog';
 import {
     Receipt,
     Search,
@@ -28,6 +29,7 @@ import {
 } from '../../../Components/ui/table';
 
 export default function PaymentsIndex({ payments = {}, filters = {}, stats = {}, workspaces = [], plans = [] }) {
+    const confirm = useConfirm();
     const paymentsList = Array.isArray(payments?.data) ? payments.data : (Array.isArray(payments) ? payments : Object.values(payments?.data || payments || {}));
     const workspacesList = Array.isArray(workspaces) ? workspaces : (Array.isArray(workspaces?.data) ? workspaces.data : Object.values(workspaces || {}));
     const plansList = Array.isArray(plans) ? plans : (Array.isArray(plans?.data) ? plans.data : Object.values(plans || {}));
@@ -67,8 +69,14 @@ export default function PaymentsIndex({ payments = {}, filters = {}, stats = {},
         }, { preserveState: true });
     };
 
-    const handleApprove = (paymentId, invoiceNo) => {
-        if (confirm(`Konfirmasi pelunasan Invoice ${invoiceNo}? Ini akan otomatis mengaktifkan langganan dan menambahkan kuota pesan klien.`)) {
+    const handleApprove = async (paymentId, invoiceNo) => {
+        const ok = await confirm({
+            title: `Konfirmasi Pelunasan ${invoiceNo}`,
+            description: 'Tindakan ini akan otomatis mengaktifkan langganan dan menambahkan kuota pesan klien.',
+            confirmLabel: 'Ya, Konfirmasi Lunas',
+            variant: 'primary',
+        });
+        if (ok) {
             router.post(`/admin/payments/${paymentId}/approve`);
         }
     };
@@ -92,7 +100,7 @@ export default function PaymentsIndex({ payments = {}, filters = {}, stats = {},
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-200/80">
                     <div className="space-y-1">
                         <div className="flex items-center gap-2.5 flex-wrap">
-                            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+                            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
                                 <Receipt className="w-6 h-6 text-emerald-600 shrink-0" />
                                 <span>Manajemen Pembayaran & Invoice</span>
                             </h1>
@@ -131,7 +139,7 @@ export default function PaymentsIndex({ payments = {}, filters = {}, stats = {},
                             </div>
                         </CardHeader>
                         <CardContent className="pt-0 px-4 pb-4">
-                            <div className="text-2xl font-black text-slate-900 tracking-tight">
+                            <div className="text-2xl font-bold text-slate-900 tracking-tight">
                                 {formatRupiah(stats.total_revenue)}
                             </div>
                             <p className="text-xs text-slate-500 mt-1">
@@ -150,7 +158,7 @@ export default function PaymentsIndex({ payments = {}, filters = {}, stats = {},
                             </div>
                         </CardHeader>
                         <CardContent className="pt-0 px-4 pb-4">
-                            <div className="text-2xl font-black text-amber-800 tracking-tight">
+                            <div className="text-2xl font-bold text-amber-800 tracking-tight">
                                 {stats.pending_count} Invoice
                             </div>
                             <p className="text-xs text-amber-700 mt-1">
@@ -169,7 +177,7 @@ export default function PaymentsIndex({ payments = {}, filters = {}, stats = {},
                             </div>
                         </CardHeader>
                         <CardContent className="pt-0 px-4 pb-4">
-                            <div className="text-2xl font-black text-emerald-700 tracking-tight">
+                            <div className="text-2xl font-bold text-emerald-700 tracking-tight">
                                 {stats.paid_count} Invoice
                             </div>
                             <p className="text-xs text-slate-500 mt-1">
