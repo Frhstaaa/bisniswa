@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\DispatchClientWebhook;
 use App\Models\ApiKey;
 use App\Models\ApiRequestLog;
 use App\Models\Contact;
@@ -15,6 +16,7 @@ use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpClientRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -257,7 +259,8 @@ class ApiBridgingTest extends TestCase
             ])
             ->assertSessionHasErrors('url');
 
-        // 4. Inbound gateway webhook triggers outbound signed message.received webhook
+        // 4. Inbound gateway webhook queues DispatchClientWebhook job asynchronously
+        Queue::fake();
         $gatewaySecret = (string) config('services.whatsapp_node.secret');
         $this->withHeader('X-Internal-Secret', $gatewaySecret)
             ->postJson('/api/internal/messages/receive', [
@@ -268,7 +271,91 @@ class ApiBridgingTest extends TestCase
             ])
             ->assertOk();
 
-        Http::assertSent(fn (HttpClientRequest $request): bool => $request->hasHeader('X-SAPA-Event', 'message.received'));
+        Queue::assertPushed(DispatchClientWebhook::class, fn (DispatchClientWebhook $job): bool => $job->event === 'message.received' && $job->webhookId === $webhook->id);
+    }
+
+    public function test_idempotency_key_prevents_duplicate_send_and_double_quota_deduction(): void
+    {
+        Http::fake([
+            '*/messages/send' => Http::response(['status' => true, 'data' => ['id' => 'gw-msg-99']], 200),
+        ]);
+
+        $first = $this->withToken($this->plainKey)
+            ->withHeader('Idempotency-Key', 'otp-order-12345')
+            ->postJson('/api/v1/messages/send', [
+                'phone' => '081234567890',
+                'message' => 'Kode OTP: 123456',
+            ]);
+
+        $first->assertOk()->assertJsonPath('quota.remaining', 4999);
+
+        $second = $this->withToken($this->plainKey)
+            ->withHeader('Idempotency-Key', 'otp-order-12345')
+            ->postJson('/api/v1/messages/send', [
+                'phone' => '081234567890',
+                'message' => 'Kode OTP: 123456',
+            ]);
+
+        $second->assertOk()
+            ->assertHeader('X-Idempotency-Replayed', 'true')
+            ->assertJsonPath('quota.remaining', 4999);
+
+        $this->assertEquals(4999, $this->subscription->fresh()->remaining_message_quota);
+        $this->assertEquals(1, Message::where('workspace_id', $this->workspace->id)->count());
+    }
+
+    public function test_show_broadcast_returns_breakdown_and_enforces_tenant_isolation(): void
+    {
+        $createRes = $this->withToken($this->plainKey)
+            ->postJson('/api/v1/broadcast/create', [
+                'campaign_name' => 'Broadcast Monitor Uji',
+                'recipients' => ['081299990011', '081299990012'],
+                'message' => 'Halo {{nama}}',
+            ]);
+
+        $createRes->assertStatus(201);
+        $campaignId = $createRes->json('data.campaign_id');
+
+        $this->withToken($this->plainKey)
+            ->getJson("/api/v1/broadcast/{$campaignId}")
+            ->assertOk()
+            ->assertJsonPath('data.total_recipients', 2)
+            ->assertJsonPath('data.breakdown.pending', 2);
+
+        $otherWorkspace = Workspace::create([
+            'uuid' => (string) Str::uuid(),
+            'name' => 'Tenant Lain',
+            'slug' => 'other-bc-'.Str::random(6),
+            'is_active' => true,
+        ]);
+        $otherToken = 'bk_live_'.Str::random(32);
+        ApiKey::create([
+            'workspace_id' => $otherWorkspace->id,
+            'name' => 'Other Key',
+            'prefix' => substr($otherToken, 0, 8),
+            'key_hash' => hash('sha256', $otherToken),
+            'scopes' => ['broadcast:create'],
+        ]);
+
+        $this->withToken($otherToken)
+            ->getJson("/api/v1/broadcast/{$campaignId}")
+            ->assertNotFound();
+    }
+
+    public function test_generate_auto_routed_api_key_with_ip_whitelist(): void
+    {
+        $this->actingAs($this->user)
+            ->post('/api-access/keys', [
+                'name' => 'Auto Route Key',
+                'device_id' => null,
+                'ip_whitelist' => '103.147.154.21, 182.253.110.8',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('new_api_key');
+
+        $created = ApiKey::where('name', 'Auto Route Key')->firstOrFail();
+        $this->assertNull($created->device_id);
+        $this->assertSame(['103.147.154.21', '182.253.110.8'], $created->ip_whitelist);
     }
 
     public function test_postman_collection_contains_all_real_v1_endpoints(): void
@@ -283,5 +370,6 @@ class ApiBridgingTest extends TestCase
         $this->assertStringContainsString('/api/v1/messages/send-media', $content);
         $this->assertStringContainsString('/api/v1/messages/1', $content);
         $this->assertStringContainsString('/api/v1/broadcast/create', $content);
+        $this->assertStringContainsString('/api/v1/broadcast/1', $content);
     }
 }

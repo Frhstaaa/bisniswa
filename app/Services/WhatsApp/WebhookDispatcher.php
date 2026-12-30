@@ -2,6 +2,7 @@
 
 namespace App\Services\WhatsApp;
 
+use App\Jobs\DispatchClientWebhook;
 use App\Models\Webhook;
 use App\Rules\SafePublicUrlRule;
 use Illuminate\Support\Facades\Http;
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\Validator;
 class WebhookDispatcher
 {
     /**
-     * Dispatch a signed webhook event to all active workspace webhook endpoints subscribed to it.
+     * Queue a signed webhook event for all active workspace webhook endpoints subscribed to it.
      *
      * @param  array<string, mixed>  $data
      */
@@ -27,7 +28,7 @@ class WebhookDispatcher
                 continue;
             }
 
-            $this->sendToWebhook($webhook, $event, $data);
+            DispatchClientWebhook::dispatch($webhook->id, $event, $data);
         }
     }
 

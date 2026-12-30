@@ -404,29 +404,46 @@ print(resp.json()["quota"])`,
     const webhookReceiverSnippets = {
         laravel: `// routes/api.php di aplikasi Anda
 Route::post('/sapa-webhook', function (Request $request) {
+    $raw = $request->getContent();
+    $expected = 'sha256=' . hash_hmac('sha256', $raw, config('services.sapa.webhook_secret'));
+
+    if (!hash_equals($expected, (string) $request->header('X-SAPA-Signature'))) {
+        return response()->json(['error' => 'Invalid signature'], 401);
+    }
+
     $event = $request->input('event');
+    $data = $request->input('data', []);
 
     if ($event === 'message.status') {
-        // Update status terkirim / dibaca di sistem Anda
-        logger()->info('Status pesan WA', $request->all());
+        logger()->info('Status pesan WA', $data);
     }
 
     if ($event === 'message.received') {
-        // Tangkap pesan masuk dari pelanggan
-        $sender = $request->input('sender');
-        $text = $request->input('message');
+        $sender = $data['sender'] ?? null;
+        $text = $data['message'] ?? null;
     }
 
     return response()->json(['received' => true]);
 });`,
-        nodejs: `// Express.js di aplikasi Anda
-app.post('/sapa-webhook', (req, res) => {
-  const { event, sender, message, status } = req.body;
+        nodejs: `// Express.js di aplikasi Anda (gunakan raw body parser)
+import crypto from 'crypto';
 
+app.post('/sapa-webhook', express.raw({ type: 'application/json' }), (req, res) => {
+  const expected = 'sha256=' + crypto
+    .createHmac('sha256', process.env.SAPA_WEBHOOK_SECRET)
+    .update(req.body)
+    .digest('hex');
+
+  const sig = req.get('X-SAPA-Signature') || '';
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
+    return res.status(401).json({ error: 'Invalid signature' });
+  }
+
+  const { event, data } = JSON.parse(req.body.toString('utf8'));
   if (event === 'message.status') {
-    console.log('Update status pengiriman:', status);
+    console.log('Update status pengiriman:', data.status);
   } else if (event === 'message.received') {
-    console.log('Pesan masuk dari', sender, ':', message);
+    console.log('Pesan masuk dari', data.sender, ':', data.message);
   }
 
   res.status(200).json({ received: true });
@@ -495,24 +512,47 @@ app.post('/sapa-webhook', (req, res) => {
             desc: 'Alias dari /api/v1/quota untuk mengecek kesiapan koneksi sebelum mengirim pesan.',
         },
         {
+            method: 'GET',
+            path: '/api/v1/devices',
+            desc: 'Daftar perangkat WhatsApp gateway dan status koneksinya milik workspace.',
+        },
+        {
+            method: 'GET',
+            path: '/api/v1/messages/{id}',
+            desc: 'Cek status pengiriman pesan spesifik (sent, delivered, read, failed) beserta timestamp receipt.',
+        },
+        {
             method: 'POST',
             path: '/api/v1/messages/send',
-            desc: 'Mengirim pesan teks (atau dengan lampiran jika media_url diisi) ke nomor WhatsApp tujuan.',
+            desc: 'Mengirim pesan teks (mendukung header Idempotency-Key untuk mencegah duplikasi saat retry).',
         },
         {
             method: 'POST',
             path: '/api/v1/messages/send-media',
             desc: 'Mengirim gambar atau dokumen PDF dari URL publik HTTPS beserta teks caption.',
         },
+        {
+            method: 'POST',
+            path: '/api/v1/broadcast/create',
+            desc: 'Membuat kampanye broadcast terjadwal dengan deduplikasi, filter blacklist, dan jeda anti-spam.',
+        },
+        {
+            method: 'GET',
+            path: '/api/v1/broadcast/{id}',
+            desc: 'Memantau progres kampanye broadcast beserta breakdown pending, sent, delivered, read, dan failed.',
+        },
     ];
 
     const errorCodes = [
         ['401', 'UNAUTHORIZED', 'Pastikan header Authorization: Bearer bk_live_... sudah benar dan API Key belum dihapus.'],
         ['402', 'QUOTA_EXHAUSTED', 'Kuota pesan habis atau masa aktif paket berakhir. Lakukan perpanjangan di menu Langganan.'],
+        ['403', 'IP_NOT_ALLOWED', 'Alamat IP server pemanggil tidak terdaftar pada IP Whitelist API Key tersebut.'],
+        ['422', 'INVALID_PHONE', 'Format nomor WhatsApp tidak valid. Gunakan 8–15 digit angka (08xx / 628xx / +628xx).'],
         ['422', 'EMPTY_MESSAGE_CONTENT', 'Isi minimal parameter message atau media_url pada body request JSON.'],
+        ['422', 'DAILY_BROADCAST_LIMIT', 'Jumlah penerima broadcast melebihi batas harian paket langganan Anda.'],
         ['422', 'BOUND_DEVICE_DISCONNECTED', 'Perangkat yang terikat dengan API Key sedang offline. Buka /devices dan klik Rescan QR.'],
         ['422', 'NO_CONNECTED_DEVICE', 'Belum ada perangkat WhatsApp yang berstatus terhubung di workspace Anda.'],
-        ['429', 'Too Many Requests', 'Melebihi batas 60 request per menit. Tambahkan jeda singkat sebelum mencoba ulang.'],
+        ['429', 'Too Many Requests', 'Melebihi batas rate limit per menit sesuai paket Anda. Tambahkan jeda sebelum retry.'],
         ['502', 'DISPATCH_FAILED', 'Pengiriman gagal di sisi jaringan WhatsApp. Kuota pesan Anda tidak dipotong saat gagal.'],
     ];
 

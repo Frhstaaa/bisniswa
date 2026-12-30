@@ -53,12 +53,21 @@ export default function ApiIndex({
 }) {
     const { flash } = usePage().props;
     const [keyName, setKeyName] = useState('Production ERP Backend');
+    const [ipWhitelist, setIpWhitelist] = useState('');
     const [selectedDeviceId, setSelectedDeviceId] = useState(
         devices.find((d) => d.status === 'connected')?.id || devices[0]?.id || ''
     );
+    const activeWebhook = webhooks && webhooks[0] ? webhooks[0] : null;
     const [webhookUrl, setWebhookUrl] = useState(
-        webhooks && webhooks[0] ? webhooks[0].url : 'https://api.klienanda.com/webhook/whatsapp'
+        activeWebhook ? activeWebhook.url : ''
     );
+    const [webhookEvents, setWebhookEvents] = useState(
+        Array.isArray(activeWebhook?.events) && activeWebhook.events.length > 0
+            ? activeWebhook.events
+            : ['message.received', 'message.status', 'device.connected', 'device.disconnected']
+    );
+    const [showWebhookSecret, setShowWebhookSecret] = useState(false);
+    const [copiedWebhookSecret, setCopiedWebhookSecret] = useState(false);
     const [copiedKey, setCopiedKey] = useState(false);
     const [copiedBaseUrl, setCopiedBaseUrl] = useState(false);
     const [copiedSnippet, setCopiedSnippet] = useState(false);
@@ -149,19 +158,20 @@ print(response.json())`,
 
     const handleCreateKey = (e) => {
         e.preventDefault();
-        if (!selectedDeviceId) return;
 
         setProcessing(true);
 
         router.post('/api-access/keys', {
             name: keyName,
-            device_id: selectedDeviceId,
+            device_id: selectedDeviceId || null,
+            ip_whitelist: ipWhitelist.trim() || null,
         }, {
             preserveScroll: true,
             onFinish: () => {
                 setProcessing(false);
                 setIsCreateKeyModalOpen(false);
                 setKeyName('Production ERP Backend');
+                setIpWhitelist('');
             },
         });
     };
@@ -174,15 +184,33 @@ print(response.json())`,
         }
     };
 
-    const handleSaveWebhook = (e) => {
-        e.preventDefault();
+    const handleSaveWebhook = (e, rotateSecret = false) => {
+        if (e) e.preventDefault();
         setProcessing(true);
 
         router.post('/api-access/webhooks', {
             url: webhookUrl,
+            events: webhookEvents,
+            rotate_secret: rotateSecret,
         }, {
             preserveScroll: true,
             onFinish: () => setProcessing(false),
+        });
+    };
+
+    const toggleWebhookEvent = (eventName) => {
+        setWebhookEvents((prev) =>
+            prev.includes(eventName)
+                ? prev.filter((item) => item !== eventName)
+                : [...prev, eventName]
+        );
+    };
+
+    const copyWebhookSecret = () => {
+        if (!activeWebhook?.secret || !navigator.clipboard) return;
+        navigator.clipboard.writeText(activeWebhook.secret).then(() => {
+            setCopiedWebhookSecret(true);
+            setTimeout(() => setCopiedWebhookSecret(false), 2000);
         });
     };
 
@@ -243,6 +271,12 @@ print(response.json())`,
             path: '/api/v1/broadcast/create',
             title: 'Jadwalkan Kampanye Broadcast Massal',
             badgeColor: 'bg-[#1677ff]',
+        },
+        {
+            method: 'GET',
+            path: '/api/v1/broadcast/{id}',
+            title: 'Cek Progres & Breakdown Broadcast',
+            badgeColor: 'bg-sky-600',
         },
     ];
 
@@ -640,24 +674,76 @@ print(response.json())`,
                                         </div>
                                     </div>
 
-                                    {/* Webhook Events Supported */}
-                                    <div className="p-3 rounded-xl bg-[#fafafb] border border-[#e6ebf1]/70 space-y-2">
-                                        <p className="text-[11px] font-semibold text-[#595959]">Event yang dikirim ke Webhook Anda:</p>
-                                        <div className="flex items-center gap-2 flex-wrap">
-                                            <span className="inline-flex items-center gap-1 font-mono text-[10px] bg-white border border-[#e6ebf1] text-[#595959] px-2 py-0.5 rounded-md font-medium">
-                                                <span className="w-1.5 h-1.5 rounded-full bg-[#e6f4ff]0" />
-                                                messages.received
-                                            </span>
-                                            <span className="inline-flex items-center gap-1 font-mono text-[10px] bg-white border border-[#e6ebf1] text-[#595959] px-2 py-0.5 rounded-md font-medium">
-                                                <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
-                                                messages.delivered
-                                            </span>
-                                            <span className="inline-flex items-center gap-1 font-mono text-[10px] bg-white border border-[#e6ebf1] text-[#595959] px-2 py-0.5 rounded-md font-medium">
-                                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                                                device.status
-                                            </span>
+                                    {/* Webhook Events Subscription */}
+                                    <div className="p-3 rounded-xl bg-[#fafafb] border border-[#e6ebf1]/70 space-y-2.5">
+                                        <p className="text-[11px] font-semibold text-[#595959]">Pilih Event yang dikirim ke Webhook Anda:</p>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                            {[
+                                                { id: 'message.received', label: 'Pesan Masuk' },
+                                                { id: 'message.status', label: 'Status Pesan (Delivered/Read)' },
+                                                { id: 'device.connected', label: 'Perangkat Terhubung' },
+                                                { id: 'device.disconnected', label: 'Perangkat Terputus' },
+                                            ].map((ev) => (
+                                                <label
+                                                    key={ev.id}
+                                                    className="flex items-center gap-2 rounded-lg border border-[#e6ebf1] bg-white px-2.5 py-1.5 cursor-pointer hover:border-[#91caff]"
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={webhookEvents.includes(ev.id)}
+                                                        onChange={() => toggleWebhookEvent(ev.id)}
+                                                        className="rounded border-slate-300 text-[#1677ff] focus:ring-[#1677ff]"
+                                                    />
+                                                    <span className="min-w-0">
+                                                        <span className="block font-mono text-[10px] font-semibold text-[#262626]">{ev.id}</span>
+                                                        <span className="block text-[10px] text-[#8c8c8c]">{ev.label}</span>
+                                                    </span>
+                                                </label>
+                                            ))}
                                         </div>
                                     </div>
+
+                                    {/* Webhook HMAC Signing Secret */}
+                                    {activeWebhook?.secret && (
+                                        <div className="p-3 rounded-xl bg-[#fafafb] border border-[#e6ebf1]/70 space-y-2">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="text-[11px] font-semibold text-[#595959]">
+                                                    Webhook Signing Secret (<code className="font-mono">X-SAPA-Signature</code>):
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleSaveWebhook(null, true)}
+                                                    disabled={processing}
+                                                    className="text-[11px] font-semibold text-amber-700 hover:underline cursor-pointer"
+                                                >
+                                                    Rotate Secret
+                                                </button>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <code className="flex-1 rounded-md border border-[#e6ebf1] bg-white px-2.5 py-1.5 font-mono text-[11px] text-[#262626] truncate">
+                                                    {showWebhookSecret ? activeWebhook.secret : '••••••••••••••••••••••••••••••••'}
+                                                </code>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() => setShowWebhookSecret((prev) => !prev)}
+                                                    className="h-7 px-2.5 text-[11px] rounded-md"
+                                                >
+                                                    {showWebhookSecret ? 'Tutup' : 'Lihat'}
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={copyWebhookSecret}
+                                                    className="h-7 px-2.5 text-[11px] rounded-md"
+                                                >
+                                                    {copiedWebhookSecret ? 'Disalin' : 'Salin'}
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    )}
                                 </form>
                             </CardContent>
                         </Card>
@@ -934,30 +1020,45 @@ print(response.json())`,
                                     <div>
                                         <div className="flex items-center justify-between mb-1.5">
                                             <label className="block font-medium text-[#595959]">
-                                                Pilih Nomor WhatsApp & Server Pengirim <span className="text-red-500">*</span>
+                                                Routing Nomor WhatsApp Pengirim
                                             </label>
-                                            <span className="text-[11px] text-[#8c8c8c] font-normal">Wajib dipilih</span>
+                                            <span className="text-[11px] text-[#8c8c8c] font-normal">Opsional (Auto-Route)</span>
                                         </div>
 
-                                        {devices.length === 0 ? (
-                                            <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 space-y-2 text-xs">
-                                                <div className="flex items-center gap-1.5 font-bold text-amber-950">
-                                                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                                                    <span>Belum Ada Perangkat WhatsApp</span>
+                                        <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                                            <label
+                                                className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all ${
+                                                    selectedDeviceId === ''
+                                                        ? 'border-[#1677ff] bg-[#e6f4ff]/50 shadow-2xs ring-1 ring-[#1677ff]'
+                                                        : 'border-[#e6ebf1] hover:border-slate-300 bg-white hover:bg-[#fafafb]/60'
+                                                }`}
+                                            >
+                                                <div className="flex items-center gap-3">
+                                                    <input
+                                                        type="radio"
+                                                        name="selectedDevice"
+                                                        value=""
+                                                        checked={selectedDeviceId === ''}
+                                                        onChange={() => setSelectedDeviceId('')}
+                                                        className="text-emerald-600 focus:ring-[#1677ff] h-4 w-4 cursor-pointer"
+                                                    />
+                                                    <div>
+                                                        <div className="font-bold text-[#262626] text-xs">
+                                                            Auto-Route (Semua Perangkat Aktif)
+                                                        </div>
+                                                        <div className="text-[11px] text-[#8c8c8c] mt-0.5">
+                                                            Otomatis memilih perangkat yang sedang terhubung di workspace
+                                                        </div>
+                                                    </div>
                                                 </div>
-                                                <p className="text-[11px] text-amber-800 leading-relaxed">
-                                                    Workspace Anda belum menautkan nomor WhatsApp. Silakan tautkan nomor terlebih dahulu agar API Key memiliki server pengirim yang spesifik.
-                                                </p>
-                                                <Link
-                                                    href="/devices"
-                                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#1677ff] underline hover:text-[#262626]"
-                                                >
-                                                    <span>Buka Manajemen Gateway WhatsApp &rarr;</span>
-                                                </Link>
-                                            </div>
-                                        ) : (
-                                            <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                                                {devices.map((device) => {
+                                                {selectedDeviceId === '' && (
+                                                    <div className="w-5 h-5 rounded-full bg-[#1677ff] text-white flex items-center justify-center shrink-0">
+                                                        <Check className="w-3 h-3 stroke-[3]" />
+                                                    </div>
+                                                )}
+                                            </label>
+
+                                            {devices.map((device) => {
                                                     const isSelected = String(selectedDeviceId) === String(device.id);
                                                     const isConnected = device.status === 'connected';
                                                     const serverLabel = 'UltraSync Engine';
@@ -1003,18 +1104,33 @@ print(response.json())`,
                                                             )}
                                                         </label>
                                                     );
-                                                })}
-                                            </div>
-                                        )}
+                                            })}
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label htmlFor="api-ip-whitelist" className="block font-medium text-[#595959] mb-1.5">
+                                            IP Whitelist <span className="text-[#8c8c8c] font-normal">(opsional, pisahkan koma)</span>
+                                        </label>
+                                        <input
+                                            id="api-ip-whitelist"
+                                            type="text"
+                                            value={ipWhitelist}
+                                            onChange={(e) => setIpWhitelist(e.target.value)}
+                                            placeholder="Contoh: 103.147.154.21, 182.253.110.8"
+                                            className="w-full px-3 py-2 rounded-md border border-[#e6ebf1] font-mono focus:border-[#1677ff] focus:outline-none focus:ring-1 focus:ring-[#1677ff] text-xs"
+                                        />
                                     </div>
 
                                     <div className="p-3 rounded-xl bg-[#fafafb] border border-[#e6ebf1] text-[11px] text-slate-600 space-y-1">
                                         <div className="font-semibold text-[#262626] flex items-center gap-1.5">
                                             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                                            <span>Keamanan & Spesifikasi Routing:</span>
+                                            <span>Keamanan &amp; Spesifikasi Routing:</span>
                                         </div>
                                         <p className="leading-relaxed">
-                                            API Key ini akan terkunci secara spesifik ke nomor WhatsApp & server pengirim yang Anda pilih di atas. Setiap pengiriman pesan via REST API dengan token ini akan dialihkan langsung melalui nomor tersebut.
+                                            {selectedDeviceId
+                                                ? 'API Key ini akan dikunci ke nomor WhatsApp yang dipilih. Setiap request akan dikirim lewat nomor tersebut.'
+                                                : 'Mode Auto-Route akan memilih perangkat aktif di workspace Anda secara otomatis (atau sesuai parameter device_id di payload).'}
                                         </p>
                                     </div>
 
@@ -1032,10 +1148,10 @@ print(response.json())`,
                                             type="submit"
                                             variant="default"
                                             size="sm"
-                                            disabled={processing || devices.length === 0 || !selectedDeviceId}
+                                            disabled={processing}
                                             className="bg-[#1677ff] hover:bg-[#0958d9] text-white rounded-md h-9 text-xs font-medium shadow-2xs cursor-pointer"
                                         >
-                                            {processing ? 'Membuat...' : 'Terbitkan Key Spesifik'}
+                                            {processing ? 'Membuat...' : 'Terbitkan API Key'}
                                         </Button>
                                     </div>
                                 </form>

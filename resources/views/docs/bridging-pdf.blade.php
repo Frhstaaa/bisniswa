@@ -236,7 +236,7 @@ SAPA API memungkinkan integrasi pengiriman pesan WhatsApp otomatis dari sistem e
 
 <table class="note-tbl">
     <tr>
-        <td><strong>Header Wajib:</strong> Sertakan <code>Authorization: Bearer &lt;API_KEY_ANDA&gt;</code>, <code>Content-Type: application/json</code>, dan <code>Accept: application/json</code> pada setiap request.</td>
+        <td><strong>Header Wajib:</strong> Sertakan <code>Authorization: Bearer &lt;API_KEY_ANDA&gt;</code>, <code>Content-Type: application/json</code>, dan <code>Accept: application/json</code>. Untuk mencegah pengiriman ganda saat <em>retry</em> jaringan, tambahkan header opsional <code>Idempotency-Key: &lt;uuid-unik&gt;</code> (berlaku 24 jam).</td>
     </tr>
 </table>
 
@@ -331,7 +331,34 @@ SAPA API memungkinkan integrasi pengiriman pesan WhatsApp otomatis dari sistem e
 <table class="ep-tbl">
     <tr><td class="ep-head"><span class="badge-get">GET</span> {{ $baseUrl }}/api/v1/quota</td></tr>
 </table>
-<p>Memeriksa sisa kuota pesan bulanan, status paket aktif, dan daftar perangkat yang sedang terhubung.</p>
+<p>Memeriksa sisa kuota pesan bulanan, status paket aktif, dan ringkasan perangkat yang sedang terhubung.</p>
+
+<table class="ep-tbl">
+    <tr><td class="ep-head"><span class="badge-get">GET</span> {{ $baseUrl }}/api/v1/devices</td></tr>
+</table>
+<p>Mengambil daftar perangkat WhatsApp beserta ID dan status koneksi (<code>connected</code> / <code>disconnected</code>) milik workspace.</p>
+
+<table class="ep-tbl">
+    <tr><td class="ep-head"><span class="badge-get">GET</span> {{ $baseUrl }}/api/v1/messages/{id}</td></tr>
+</table>
+<p>Memeriksa status pengiriman pesan spesifik (<code>sent</code>, <code>delivered</code>, <code>read</code>, <code>failed</code>) beserta timestamp receipt.</p>
+
+<table class="ep-tbl">
+    <tr><td class="ep-head"><span class="badge-post">POST</span> {{ $baseUrl }}/api/v1/broadcast/create</td></tr>
+</table>
+<p>Membuat kampanye broadcast terjadwal via API dengan deduplikasi nomor, filter blacklist, spintax, dan kontrol jeda anti-spam.</p>
+<table class="code-tbl"><tr><td>{
+  "campaign_name": "Pengumuman Tagihan",
+  "recipients": ["081234567890", "081987654321"],
+  "message": "{Halo|Hai} Kak {{nama}}, tagihan Anda telah terbit.",
+  "min_delay": 5,
+  "max_delay": 15
+}</td></tr></table>
+
+<table class="ep-tbl">
+    <tr><td class="ep-head"><span class="badge-get">GET</span> {{ $baseUrl }}/api/v1/broadcast/{id}</td></tr>
+</table>
+<p>Memantau progres kampanye broadcast beserta jumlah <code>pending</code>, <code>sent</code>, <code>delivered</code>, <code>read</code>, dan <code>failed</code>.</p>
 
 <h2>3. Contoh Integrasi Kode (Siap Pakai)</h2>
 
@@ -377,13 +404,32 @@ res = requests.post(
 )
 print(res.json())</td></tr></table>
 
-<h2>4. Spesifikasi Webhook Masuk &amp; Kode Status HTTP</h2>
-<p>Daftarkan URL callback aplikasi Anda pada menu <strong>Kredensial API &amp; Webhook</strong> untuk menerima payload JSON saat pesan masuk (<code>message.inbound</code>) atau pesan terkirim (<code>message.delivered</code>):</p>
-<table class="code-tbl"><tr><td>{
-  "event": "message.inbound",
-  "sender": "+628386012467",
-  "message": "Halo admin, saya ingin konfirmasi pembayaran.",
-  "timestamp": "2026-12-28T14:20:00Z"
+<h2>4. Spesifikasi Webhook Keluar, HMAC Signature &amp; Kode Status HTTP</h2>
+<p>Daftarkan URL callback aplikasi Anda pada menu <strong>Kredensial API &amp; Webhook</strong>. Event dikirim secara asinkron (dengan retry backoff otomatis hingga 3x) untuk: <code>message.received</code>, <code>message.status</code>, <code>device.connected</code>, dan <code>device.disconnected</code>.</p>
+<table class="code-tbl"><tr><td>Headers:
+  X-SAPA-Event: message.received
+  X-SAPA-Timestamp: 2026-12-30T04:45:00+00:00
+  X-SAPA-Signature: sha256=&lt;hmac_sha256(raw_body, webhook_secret)&gt;
+
+Body JSON:
+{
+  "event": "message.received",
+  "workspace_id": 12,
+  "timestamp": "2026-12-30T04:45:00+00:00",
+  "data": {
+    "message_id": 482,
+    "device_id": 3,
+    "sender": "+628386012467",
+    "message": "Halo admin, saya ingin konfirmasi pembayaran."
+  }
+}</td></tr></table>
+
+<h3>Verifikasi Tanda Tangan HMAC-SHA256 (PHP)</h3>
+<table class="code-tbl"><tr><td>$raw = file_get_contents('php://input');
+$expected = 'sha256=' . hash_hmac('sha256', $raw, $webhookSecret);
+if (!hash_equals($expected, $_SERVER['HTTP_X_SAPA_SIGNATURE'] ?? '')) {
+    http_response_code(401);
+    exit('Invalid signature');
 }</td></tr></table>
 
 <table class="spec">
@@ -397,7 +443,8 @@ print(res.json())</td></tr></table>
         <tr><td><code>200 OK</code></td><td>Pesan berhasil diproses dan dikirim ke perangkat WhatsApp.</td></tr>
         <tr><td><code>401 Unauthorized</code></td><td>API Key tidak valid, kosong, atau sudah dicabut.</td></tr>
         <tr><td><code>402 Payment Required</code></td><td>Kuota pesan bulanan habis atau masa aktif langganan berakhir.</td></tr>
-        <tr><td><code>422 Unprocessable Entity</code></td><td>Parameter tidak valid atau tidak ada perangkat WhatsApp yang berstatus <code>connected</code>.</td></tr>
+        <tr><td><code>403 Forbidden</code></td><td>IP pemanggil tidak terdaftar pada whitelist API Key (<code>IP_NOT_ALLOWED</code>).</td></tr>
+        <tr><td><code>422 Unprocessable Entity</code></td><td>Parameter/nomor tidak valid, batas broadcast harian tercapai, atau perangkat offline.</td></tr>
         <tr><td><code>429 Too Many Requests</code></td><td>Melebihi batas rate limit per menit sesuai paket langganan.</td></tr>
         <tr><td><code>500 Internal Server Error</code></td><td>Kendala koneksi atau timeout pada layanan gateway WhatsApp.</td></tr>
     </tbody>

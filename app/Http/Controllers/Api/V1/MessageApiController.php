@@ -18,6 +18,7 @@ use App\Services\WhatsApp\WhatsAppGatewayService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -356,6 +357,26 @@ class MessageApiController extends Controller
         $workspace = $apiKey->workspace;
         $subscription = $workspace->subscription;
 
+        // 2b. Optional Idempotency-Key replay guard (prevents duplicate OTP/invoice sends on client retry)
+        $idempotencyKey = trim((string) $request->header('Idempotency-Key', ''));
+        $idempotencyCacheKey = null;
+        if ($idempotencyKey !== '') {
+            $idempotencyCacheKey = 'api_idem:'.$workspace->id.':'.hash('sha256', substr($idempotencyKey, 0, 120));
+            $cached = Cache::get($idempotencyCacheKey);
+            if (is_array($cached) && isset($cached['body'], $cached['headers'])) {
+                $this->recordLog($apiKey, $request, 200, $started, [
+                    'phone' => $normalizedPhone,
+                    'idempotent_replay' => true,
+                ]);
+
+                return response()->json(
+                    $cached['body'],
+                    200,
+                    array_merge($cached['headers'], ['X-Idempotency-Replayed' => 'true'])
+                );
+            }
+        }
+
         // 3. Verify Subscription & Quota
         if (! $subscription || ! $this->subscriptionService->canSend($workspace->id)) {
             $monthly = (int) ($subscription?->monthly_message_quota ?? 0);
@@ -492,7 +513,7 @@ class MessageApiController extends Controller
             'has_media' => ! empty($validated['media_url']),
         ]);
 
-        return response()->json([
+        $responseBody = [
             'status' => true,
             'message' => 'Pesan berhasil diproses dan dikirim via SAPA Baileys Engine',
             'data' => [
@@ -510,7 +531,78 @@ class MessageApiController extends Controller
                 'used' => $usedQuota,
                 'percentage_remaining' => $monthlyQuota > 0 ? round(($remainingQuota / $monthlyQuota) * 100, 2) : 0,
             ],
-        ], 200, $this->quotaHeaders($monthlyQuota, $remainingQuota));
+        ];
+        $headers = $this->quotaHeaders($monthlyQuota, $remainingQuota);
+
+        if ($idempotencyCacheKey !== null) {
+            Cache::put($idempotencyCacheKey, [
+                'body' => $responseBody,
+                'headers' => $headers,
+            ], now()->addHours(24));
+        }
+
+        return response()->json($responseBody, 200, $headers);
+    }
+
+    /**
+     * Check broadcast campaign progress and delivery breakdown.
+     * GET /api/v1/broadcast/{id}
+     */
+    public function showBroadcast(Request $request, int $id): JsonResponse
+    {
+        $started = microtime(true);
+        ['api_key' => $apiKey, 'error' => $error] = $this->authenticateApiKey($request);
+        if ($error) {
+            return $error;
+        }
+
+        $campaign = Campaign::where('workspace_id', $apiKey->workspace_id)->find($id);
+        if (! $campaign) {
+            $this->recordLog($apiKey, $request, 404, $started, ['campaign_id' => $id, 'error' => 'NOT_FOUND']);
+
+            return response()->json([
+                'status' => false,
+                'message' => 'Kampanye broadcast tidak ditemukan di workspace Anda.',
+                'error_code' => 'CAMPAIGN_NOT_FOUND',
+            ], 404);
+        }
+
+        $counts = Message::where('workspace_id', $apiKey->workspace_id)
+            ->where('campaign_id', $campaign->id)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status')
+            ->all();
+
+        $pendingCount = (int) ($counts['pending'] ?? 0);
+        $sentCount = (int) ($counts['sent'] ?? 0);
+        $deliveredCount = (int) ($counts['delivered'] ?? 0);
+        $readCount = (int) ($counts['read'] ?? 0);
+        $failedCount = (int) ($counts['failed'] ?? 0);
+
+        $apiKey->update(['last_used_at' => now()]);
+        $this->recordLog($apiKey, $request, 200, $started, ['campaign_id' => $campaign->id, 'status' => $campaign->status]);
+
+        return response()->json([
+            'status' => true,
+            'data' => [
+                'campaign_id' => $campaign->id,
+                'name' => $campaign->name,
+                'device_id' => $campaign->device_id,
+                'status' => $campaign->status,
+                'total_recipients' => (int) $campaign->total_recipients,
+                'breakdown' => [
+                    'pending' => $pendingCount,
+                    'sent' => $sentCount,
+                    'delivered' => $deliveredCount,
+                    'read' => $readCount,
+                    'failed' => $failedCount,
+                ],
+                'scheduled_at' => $campaign->scheduled_at?->toIso8601String(),
+                'completed_at' => $campaign->completed_at?->toIso8601String(),
+                'created_at' => $campaign->created_at?->toIso8601String(),
+            ],
+        ]);
     }
 
     /**

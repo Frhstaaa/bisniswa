@@ -21,6 +21,7 @@ Route::prefix('v1')->middleware('throttle:api-v1')->group(function () {
     Route::post('/messages/send', [MessageApiController::class, 'send']);
     Route::post('/messages/send-media', [MessageApiController::class, 'send']);
     Route::post('/broadcast/create', [MessageApiController::class, 'createBroadcast']);
+    Route::get('/broadcast/{id}', [MessageApiController::class, 'showBroadcast'])->whereNumber('id');
 });
 
 // Internal Microservice Webhooks (Protected by X-Internal-Secret)

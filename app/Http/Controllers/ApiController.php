@@ -309,6 +309,20 @@ class ApiController extends Controller
                         ],
                     ],
                 ],
+                [
+                    'name' => 'Cek Status & Progres Broadcast',
+                    'request' => [
+                        'method' => 'GET',
+                        'header' => [
+                            ['key' => 'Accept', 'value' => 'application/json'],
+                        ],
+                        'url' => [
+                            'raw' => '{{baseUrl}}/api/v1/broadcast/1',
+                            'host' => ['{{baseUrl}}'],
+                            'path' => ['api', 'v1', 'broadcast', '1'],
+                        ],
+                    ],
+                ],
             ],
         ];
 
