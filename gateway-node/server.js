@@ -5,6 +5,7 @@
  */
 
 const express = require('express');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const QRCode = require('qrcode');
@@ -347,8 +348,10 @@ async function notifyLaravelMessage(payload) {
 app.use((req, res, next) => {
     if (req.path === '/health') return next();
 
-    const token = req.headers['x-internal-secret'];
-    if (token !== INTERNAL_SECRET) {
+    const token = String(req.headers['x-internal-secret'] || '');
+    const tokenBuf = Buffer.from(token);
+    const expectedBuf = Buffer.from(INTERNAL_SECRET);
+    if (tokenBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(tokenBuf, expectedBuf)) {
         return res.status(403).json({ error: 'Forbidden: Invalid internal secret token.' });
     }
     next();

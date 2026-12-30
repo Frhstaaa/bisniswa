@@ -87,14 +87,16 @@ class DeviceController extends Controller
             'phone_number.regex' => 'Nomor WhatsApp harus berisi 8–20 digit angka yang valid.',
         ]);
 
-        if (! empty($validated['phone_number'])) {
+        $phoneNumber = $validated['phone_number'] ?? null;
+
+        if (! empty($phoneNumber)) {
             $conflictingConnectedDevice = Device::where('workspace_id', '!=', $workspace->id)
                 ->where('status', 'connected')
-                ->where('phone_number', $validated['phone_number'])
+                ->where('phone_number', $phoneNumber)
                 ->exists();
 
             if ($conflictingConnectedDevice) {
-                $conflictMessage = "Nomor WhatsApp {$validated['phone_number']} sedang aktif terhubung pada tenant/workspace lain. Harap gunakan nomor lain.";
+                $conflictMessage = "Nomor WhatsApp {$phoneNumber} sedang aktif terhubung pada tenant/workspace lain. Harap gunakan nomor lain.";
                 if (! $request->header('X-Inertia') && ($request->wantsJson() || $request->isJson())) {
                     return response()->json([
                         'success' => false,
@@ -116,7 +118,7 @@ class DeviceController extends Controller
             'workspace_id' => $workspace->id,
             'name' => $validated['name'],
             'engine' => $engine,
-            'phone_number' => $validated['phone_number'],
+            'phone_number' => $phoneNumber,
             'meta_phone_number_id' => $validated['meta_phone_number_id'] ?? null,
             'meta_access_token' => $validated['meta_access_token'] ?? null,
             'meta_waba_id' => $validated['meta_waba_id'] ?? null,

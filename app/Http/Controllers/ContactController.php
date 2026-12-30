@@ -193,7 +193,7 @@ class ContactController extends Controller
         ContactGroup::create([
             'workspace_id' => $workspace->id,
             'name' => trim($validated['name']),
-            'description' => $validated['description'] ? trim($validated['description']) : null,
+            'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
         ]);
 
         return back()->with('success', 'Grup kontak berhasil dibuat.');
@@ -211,7 +211,7 @@ class ContactController extends Controller
 
         $group->update([
             'name' => trim($validated['name']),
-            'description' => $validated['description'] ? trim($validated['description']) : null,
+            'description' => ! empty($validated['description']) ? trim($validated['description']) : null,
         ]);
 
         return back()->with('success', "Grup '{$group->name}' berhasil diperbarui.");

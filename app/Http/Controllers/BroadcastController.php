@@ -117,7 +117,7 @@ class BroadcastController extends Controller
             }
         } else {
             $contactNumbers = [];
-            foreach (preg_split('/[\r\n,]+/', $validated['recipients_raw']) as $number) {
+            foreach (preg_split('/[\r\n,]+/', (string) ($validated['recipients_raw'] ?? '')) as $number) {
                 $number = trim($number);
                 if ($number === '') {
                     continue;
@@ -192,8 +192,10 @@ class BroadcastController extends Controller
         if ($request->hasFile('media_file')) {
             $file = $request->file('media_file');
             $mediaFilename = $file->getClientOriginalName();
-            $extension = strtolower($file->getClientOriginalExtension() ?: 'bin');
-            $safeName = Str::slug(pathinfo($mediaFilename, PATHINFO_FILENAME)).'-'.Str::random(8).'.'.$extension;
+            $allowedExtensions = ['jpeg', 'jpg', 'png', 'webp', 'gif', 'pdf', 'doc', 'docx', 'xls', 'xlsx'];
+            $detectedExtension = strtolower((string) ($file->extension() ?: $file->getClientOriginalExtension()));
+            $extension = in_array($detectedExtension, $allowedExtensions, true) ? $detectedExtension : 'bin';
+            $safeName = (Str::slug(pathinfo($mediaFilename, PATHINFO_FILENAME)) ?: 'media').'-'.Str::random(8).'.'.$extension;
 
             $uploadDir = public_path('uploads/broadcasts');
             if (! file_exists($uploadDir)) {

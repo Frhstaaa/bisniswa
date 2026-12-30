@@ -208,14 +208,17 @@ class InternalGatewayWebhookController extends Controller
             $this->tracker->reply($message, $request->input('quoted_id'), $request->integer('sent_timestamp') ?: null);
         }
 
-        // Auto-save to contacts if not existing and is a valid individual phone number (max 15 digits)
+        // Auto-save to contacts without overwriting manually edited contact names
         $cleanDigits = preg_replace('/[^0-9]/', '', $sender);
         if (strlen($cleanDigits) >= 8 && strlen($cleanDigits) <= 15 && ! str_contains($sender, '@g.us') && ! str_contains($sender, '@broadcast') && ! str_contains($sender, '@lid')) {
             $contactName = ! empty($senderName) ? trim($senderName) : 'Pelanggan '.substr($sender, -4);
-            Contact::updateOrCreate(
+            $contact = Contact::firstOrCreate(
                 ['workspace_id' => $workspaceId, 'phone' => $sender],
                 ['name' => $contactName]
             );
+            if (! empty($senderName) && ($contact->name === '' || str_starts_with($contact->name, 'Pelanggan '))) {
+                $contact->update(['name' => trim($senderName)]);
+            }
         }
 
         Log::info("Inbound WhatsApp message from {$sender} recorded for Workspace {$workspaceId}");
