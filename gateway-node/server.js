@@ -507,10 +507,11 @@ async function initBaileysSession(deviceId, workspaceId = null) {
 
             console.log(`[Baileys Connected] Device ${deviceId} (Workspace: ${sessionData.workspaceId || 'N/A'}) Phone: ${phone || 'Unknown'}`);
 
-            // MULTI-TENANT ISOLATION: Prevent different devices from claiming the same phone number concurrently
+            // MULTI-TENANT ISOLATION: Prevent different tenants/workspaces from claiming the same phone number concurrently
             if (phone) {
                 for (const [otherSessionId, otherSession] of activeSessions.entries()) {
-                    if (otherSessionId !== sessionId && otherSession.phoneNumber === phone && otherSession.status === 'connected') {
+                    const isSameWorkspace = sessionData.workspaceId && otherSession.workspaceId && String(sessionData.workspaceId) === String(otherSession.workspaceId);
+                    if (otherSessionId !== sessionId && !otherSession.isDestroyed && !isSameWorkspace && otherSession.phoneNumber === phone && otherSession.status === 'connected') {
                         console.warn(`[Multi-Tenant Conflict] Phone ${phone} is already connected on ${otherSessionId} (Workspace ${otherSession.workspaceId || 'N/A'}). Disconnecting ${sessionId} to prevent cross-tenant collision!`);
 
                         try {
