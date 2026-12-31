@@ -6,6 +6,7 @@ use App\Http\Middleware\SecurityHeadersMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -41,4 +42,21 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        $exceptions->render(function (PostTooLargeException $e, Request $request) {
+            $maxSize = ini_get('post_max_size') ?: '8M';
+            $message = "Ukuran data/file yang diunggah melebihi batas maksimal server ({$maxSize}). Silakan kompres file atau gunakan ukuran yang lebih kecil.";
+
+            if ($request->is('api/*') || (! $request->header('X-Inertia') && $request->expectsJson())) {
+                return response()->json([
+                    'status' => false,
+                    'message' => $message,
+                    'error_code' => 'PAYLOAD_TOO_LARGE',
+                ], 413);
+            }
+
+            return redirect()->back()->with('error', $message)->withErrors([
+                'media_file' => $message,
+            ]);
+        });
     })->create();
