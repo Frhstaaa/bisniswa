@@ -73,6 +73,8 @@ class WhatsAppGatewayService
                     'device_id' => $device->id,
                 ];
             }
+
+            Log::warning("Node WhatsApp Gateway /sessions/init returned HTTP {$response->status()}: {$response->body()}");
         } catch (\Throwable $e) {
             Log::warning("Node WhatsApp Gateway error: {$e->getMessage()}");
         }
