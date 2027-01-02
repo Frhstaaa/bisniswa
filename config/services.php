@@ -50,4 +50,19 @@ return [
         'secret_key' => env('TURNSTILE_SECRET_KEY'),
     ],
 
+    'gemini' => [
+        'key' => env('GEMINI_API_KEY'),
+        'help_key' => env('GEMINI_HELP_API_KEY', env('GEMINI_API_KEY')),
+        'model' => env('GEMINI_HELP_MODEL', 'gemini-2.5-flash'),
+    ],
+
+    'ai_help' => [
+        'enabled' => (bool) env('AI_HELP_ENABLED', true),
+        'daily_global_limit' => (int) env('AI_HELP_DAILY_LIMIT', 300),
+        'guest_daily_limit' => (int) env('AI_HELP_GUEST_DAILY_LIMIT', 10),
+        'user_daily_limit' => (int) env('AI_HELP_USER_DAILY_LIMIT', 30),
+        'cache_ttl_seconds' => (int) env('AI_HELP_CACHE_TTL', 21600),
+        'max_output_tokens' => (int) env('AI_HELP_MAX_OUTPUT_TOKENS', 320),
+    ],
+
 ];

@@ -14,19 +14,24 @@ import {
     Sliders,
     Building2,
     AlertTriangle,
+    Sparkles,
+    Key,
+    Loader2,
 } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../../Components/ui/card';
 import { Badge } from '../../../Components/ui/badge';
 import { Button } from '../../../Components/ui/button';
 import { Separator } from '../../../Components/ui/separator';
 
-export default function SettingsIndex({ settings }) {
+export default function SettingsIndex({ settings, aiHelp = {} }) {
     const general = settings.general || {};
     const whatsapp = settings.whatsapp || {};
     const throttle = settings.throttle || {};
     const payment = settings.payment || {};
 
     const [activeTab, setActiveTab] = useState('general');
+    const [testingAi, setTestingAi] = useState(false);
+    const [aiTestResult, setAiTestResult] = useState(null);
 
     const form = useForm({
         settings: {
@@ -52,8 +57,51 @@ export default function SettingsIndex({ settings }) {
             bank_mandiri_account: payment.bank_mandiri_account?.value || 'Mandiri 132-001-928-374 a/n SAPA Alert System',
             midtrans_server_key: payment.midtrans_server_key?.value || 'SB-Mid-server-PRD8912048X',
             midtrans_client_key: payment.midtrans_client_key?.value || 'SB-Mid-client-KL91823901',
+
+            ai_help_enabled: aiHelp.enabled ?? true,
+            ai_help_gemini_api_key: '',
+            clear_ai_help_api_key: false,
+            ai_help_gemini_model: aiHelp.model || 'gemini-2.5-flash',
+            ai_help_daily_global_limit: String(aiHelp.daily_global_limit ?? 300),
+            ai_help_guest_daily_limit: String(aiHelp.guest_daily_limit ?? 10),
+            ai_help_user_daily_limit: String(aiHelp.user_daily_limit ?? 30),
+            ai_help_max_output_tokens: String(aiHelp.max_output_tokens ?? 320),
+            ai_help_extra_context: aiHelp.extra_context || '',
         },
     });
+
+    const handleTestAi = async () => {
+        setTestingAi(true);
+        setAiTestResult(null);
+        try {
+            const csrf =
+                document.querySelector('meta[name="csrf-token"]')?.content ||
+                decodeURIComponent((document.cookie.match(/XSRF-TOKEN=([^;]+)/) || [])[1] || '');
+            const res = await fetch('/admin/settings/test-ai', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    ...(csrf ? { 'X-CSRF-TOKEN': csrf, 'X-XSRF-TOKEN': csrf } : {}),
+                },
+                body: JSON.stringify({
+                    api_key: form.data.settings.ai_help_gemini_api_key || null,
+                    model: form.data.settings.ai_help_gemini_model,
+                }),
+            });
+            const data = await res.json().catch(() => ({}));
+            setAiTestResult({
+                ok: Boolean(data.ok),
+                message: data.message || 'Gagal menguji koneksi Gemini.',
+            });
+        } catch {
+            setAiTestResult({ ok: false, message: 'Gagal menghubungi server pengujian koneksi.' });
+        } finally {
+            setTestingAi(false);
+        }
+    };
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -108,12 +156,13 @@ export default function SettingsIndex({ settings }) {
                 </div>
 
                 {/* 2. TABS NAVIGATION */}
-                <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg border border-slate-200 shadow-2xs max-w-2xl overflow-x-auto">
+                <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg border border-slate-200 shadow-2xs max-w-3xl overflow-x-auto">
                     {[
                         { id: 'general', label: 'Branding & Kontak', icon: Building2 },
                         { id: 'whatsapp', label: 'WhatsApp Cluster', icon: Server },
                         { id: 'throttle', label: 'Anti-Ban & Kuota', icon: Sliders },
                         { id: 'payment', label: 'Metode Pembayaran', icon: CreditCard },
+                        { id: 'ai_help', label: 'Asisten AI (Sapin)', icon: Sparkles },
                     ].map((tab) => {
                         const Icon = tab.icon;
                         const isActive = activeTab === tab.id;
@@ -444,6 +493,264 @@ export default function SettingsIndex({ settings }) {
                                                     className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
                                                 />
                                             </div>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            )}
+
+                            {/* TAB 5: ASISTEN AI WEBSITE (SAPIN) */}
+                            {activeTab === 'ai_help' && (
+                                <Card className="border-slate-200/90 shadow-xs rounded-xl overflow-hidden">
+                                    <CardHeader className="pb-3 pt-4 px-5 border-b border-slate-100 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 p-1 flex items-center justify-center shrink-0">
+                                                <img
+                                                    src="/images/sapin-avatar.png?v=2"
+                                                    alt="Sapin"
+                                                    className="w-full h-full object-contain"
+                                                />
+                                            </div>
+                                            <div>
+                                                <CardTitle className="text-sm font-bold text-slate-900">
+                                                    Asisten AI Website — Sapin (SAPA Pintar)
+                                                </CardTitle>
+                                                <CardDescription className="text-xs text-slate-500 mt-0.5">
+                                                    Atur API Key Google Gemini (terenkripsi di database), model, dan batas kuota agar tidak boros token
+                                                </CardDescription>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-2 shrink-0">
+                                            <span
+                                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                                                    !form.data.settings.ai_help_enabled
+                                                        ? 'bg-slate-100 text-slate-600 border-slate-200'
+                                                        : aiHelp.has_api_key
+                                                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                                                }`}
+                                            >
+                                                <span
+                                                    className={`w-1.5 h-1.5 rounded-full ${
+                                                        !form.data.settings.ai_help_enabled
+                                                            ? 'bg-slate-400'
+                                                            : aiHelp.has_api_key
+                                                                ? 'bg-emerald-500'
+                                                                : 'bg-amber-500'
+                                                    }`}
+                                                />
+                                                {!form.data.settings.ai_help_enabled
+                                                    ? 'Widget Nonaktif'
+                                                    : aiHelp.has_api_key
+                                                        ? 'Gemini AI Aktif'
+                                                        : 'Mode Panduan Lokal'}
+                                            </span>
+                                        </div>
+                                    </CardHeader>
+
+                                    <CardContent className="space-y-5 p-5 text-xs">
+                                        {/* Master Toggle & Usage Bar */}
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                                                <div className="font-bold text-slate-900">Status Widget Chat Sapin</div>
+                                                <p className="text-[11px] text-slate-600 leading-relaxed">
+                                                    Menampilkan tombol floating <strong>Chat Sapin</strong> di halaman publik, dokumentasi, dan dashboard klien.
+                                                </p>
+                                                <label className="inline-flex items-center gap-2 pt-1 cursor-pointer">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={Boolean(form.data.settings.ai_help_enabled)}
+                                                        onChange={(e) => updateField('ai_help_enabled', e.target.checked)}
+                                                        className="w-4 h-4 rounded text-emerald-600 focus:ring-0 cursor-pointer"
+                                                    />
+                                                    <span className="font-semibold text-slate-800">Aktifkan Asisten AI Website</span>
+                                                </label>
+                                            </div>
+
+                                            <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/50 space-y-2">
+                                                <div className="flex items-center justify-between">
+                                                    <span className="font-bold text-slate-900">Pemakaian Gemini Global Hari Ini</span>
+                                                    <span className="font-mono font-bold text-[#1e50ff]">
+                                                        {aiHelp.global_used_today ?? 0} / {form.data.settings.ai_help_daily_global_limit || 0}
+                                                    </span>
+                                                </div>
+                                                <div className="w-full h-2 rounded-full bg-blue-100 overflow-hidden">
+                                                    <div
+                                                        className="h-full bg-[#1e50ff] transition-all"
+                                                        style={{
+                                                            width: `${Math.min(
+                                                                100,
+                                                                Number(form.data.settings.ai_help_daily_global_limit) > 0
+                                                                    ? Math.round(((aiHelp.global_used_today ?? 0) / Number(form.data.settings.ai_help_daily_global_limit)) * 100)
+                                                                    : 0
+                                                            )}%`,
+                                                        }}
+                                                    />
+                                                </div>
+                                                <p className="text-[11px] text-slate-600">
+                                                    Jika batas global tercapai, Sapin otomatis memakai fallback Panduan SAPA lokal (0 panggilan Gemini).
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <Separator />
+
+                                        {/* Gemini API Key & Model */}
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            <div className="space-y-1.5">
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <label className="font-semibold text-slate-700 flex items-center gap-1.5">
+                                                        <Key className="w-3.5 h-3.5 text-emerald-600" />
+                                                        <span>Google Gemini API Key</span>
+                                                    </label>
+                                                    {aiHelp.has_api_key && (
+                                                        <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                            Tersimpan: {aiHelp.masked_api_key}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <input
+                                                    type="password"
+                                                    autoComplete="new-password"
+                                                    value={form.data.settings.ai_help_gemini_api_key}
+                                                    onChange={(e) => {
+                                                        updateField('ai_help_gemini_api_key', e.target.value);
+                                                        if (e.target.value) updateField('clear_ai_help_api_key', false);
+                                                    }}
+                                                    placeholder={aiHelp.has_api_key ? 'Kosongkan jika tidak ingin mengganti API Key' : 'AIzaSy... (ambil di aistudio.google.com/apikey)'}
+                                                    className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                                />
+                                                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                                    <button
+                                                        type="button"
+                                                        onClick={handleTestAi}
+                                                        disabled={testingAi}
+                                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-[11px] font-semibold cursor-pointer"
+                                                    >
+                                                        {testingAi ? (
+                                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                        ) : (
+                                                            <Zap className="w-3.5 h-3.5 text-amber-400" />
+                                                        )}
+                                                        <span>{testingAi ? 'Menguji...' : 'Tes Koneksi Gemini'}</span>
+                                                    </button>
+                                                    {aiHelp.has_api_key && (
+                                                        <label className="inline-flex items-center gap-1.5 text-[11px] text-rose-600 cursor-pointer">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={Boolean(form.data.settings.clear_ai_help_api_key)}
+                                                                onChange={(e) => updateField('clear_ai_help_api_key', e.target.checked)}
+                                                                className="w-3.5 h-3.5 rounded text-rose-600"
+                                                            />
+                                                            <span>Hapus API Key tersimpan</span>
+                                                        </label>
+                                                    )}
+                                                </div>
+                                                {aiTestResult && (
+                                                    <div
+                                                        className={`mt-2 p-2.5 rounded-lg border text-[11px] font-medium ${
+                                                            aiTestResult.ok
+                                                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                                                : 'bg-rose-50 border-rose-200 text-rose-700'
+                                                        }`}
+                                                    >
+                                                        {aiTestResult.message}
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <div className="space-y-1.5">
+                                                <label className="block font-semibold text-slate-700">
+                                                    Model Gemini
+                                                </label>
+                                                <select
+                                                    value={form.data.settings.ai_help_gemini_model}
+                                                    onChange={(e) => updateField('ai_help_gemini_model', e.target.value)}
+                                                    className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                                >
+                                                    <option value="gemini-2.5-flash">gemini-2.5-flash (Direkomendasikan — Cepat &amp; Akurat)</option>
+                                                    <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (Paling Hemat Kuota)</option>
+                                                    <option value="gemini-2.0-flash">gemini-2.0-flash (Alternatif Stabil)</option>
+                                                </select>
+                                                <p className="text-[11px] text-slate-500">
+                                                    API Key dienkripsi otomatis memakai Laravel Crypt sebelum disimpan ke database.
+                                                </p>
+                                            </div>
+                                        </div>
+
+                                        <Separator />
+
+                                        {/* Quota Guardrails */}
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                                            <div>
+                                                <label className="block font-semibold text-slate-700 mb-1.5">
+                                                    Batas Global / Hari
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    max="100000"
+                                                    value={form.data.settings.ai_help_daily_global_limit}
+                                                    onChange={(e) => updateField('ai_help_daily_global_limit', e.target.value)}
+                                                    className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                                />
+                                                <p className="text-[10px] text-slate-500 mt-1">Total call Gemini seluruh website/hari</p>
+                                            </div>
+                                            <div>
+                                                <label className="block font-semibold text-slate-700 mb-1.5">
+                                                    Batas Tamu / Hari
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min="1"
+                                                    max="500"
+                                                    value={form.data.settings.ai_help_guest_daily_limit}
+                                                    onChange={(e) => updateField('ai_help_guest_daily_limit', e.target.value)}
+                                                    className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                                />
+                                                <p className="text-[10px] text-slate-500 mt-1">Pengunjung belum login</p>
+                                            </div>
+                                            <div>
+                                                <label className="block font-semibold text-slate-700 mb-1.5">
+                                                    Batas User Login / Hari
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min="1"
+                                                    max="1000"
+                                                    value={form.data.settings.ai_help_user_daily_limit}
+                                                    onChange={(e) => updateField('ai_help_user_daily_limit', e.target.value)}
+                                                    className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                                />
+                                                <p className="text-[10px] text-slate-500 mt-1">Klien terautentikasi</p>
+                                            </div>
+                                            <div>
+                                                <label className="block font-semibold text-slate-700 mb-1.5">
+                                                    Maks Output Token
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min="80"
+                                                    max="800"
+                                                    value={form.data.settings.ai_help_max_output_tokens}
+                                                    onChange={(e) => updateField('ai_help_max_output_tokens', e.target.value)}
+                                                    className="w-full px-3 py-2 rounded-lg border border-slate-200 font-mono focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                                />
+                                                <p className="text-[10px] text-slate-500 mt-1">Rentang aman: 200–400 token</p>
+                                            </div>
+                                        </div>
+
+                                        <div>
+                                            <label className="block font-semibold text-slate-700 mb-1.5">
+                                                Catatan Tambahan Khusus SAPA (Opsional, maks 1000 karakter)
+                                            </label>
+                                            <textarea
+                                                rows={3}
+                                                maxLength={1000}
+                                                value={form.data.settings.ai_help_extra_context}
+                                                onChange={(e) => updateField('ai_help_extra_context', e.target.value)}
+                                                placeholder="Contoh: Promo diskon 20% paket tahunan berlaku hingga akhir bulan, atau info jam layanan khusus hari libur."
+                                                className="w-full px-3 py-2 rounded-lg border border-slate-200 focus:border-emerald-600 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                            />
                                         </div>
                                     </CardContent>
                                 </Card>

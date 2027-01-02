@@ -68,6 +68,33 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute($limit)->by($key);
         });
 
+        RateLimiter::for('ai-assistant', function (Request $request): Limit {
+            $user = $request->user('web');
+
+            if ($user) {
+                return Limit::perHour(15)->by('user:'.$user->id)->response(function () {
+                    return response()->json([
+                        'reply' => 'Terlalu banyak pertanyaan dalam 1 jam terakhir (maksimal 15 pertanyaan/jam). Silakan tunggu sebentar atau baca panduan di /docs.',
+                        'source' => 'limit_reached',
+                        'suggested_links' => [
+                            ['label' => 'Buka Dokumentasi', 'url' => '/docs'],
+                        ],
+                    ], 429);
+                });
+            }
+
+            return Limit::perMinutes(10, 5)->by('guest:'.$request->ip())->response(function () {
+                return response()->json([
+                    'reply' => 'Batas pertanyaan cepat untuk tamu tercapai (maksimal 5 pertanyaan per 10 menit). Silakan tunggu sebentar atau masuk ke akun SAPA.',
+                    'source' => 'limit_reached',
+                    'suggested_links' => [
+                        ['label' => 'Buka Dokumentasi', 'url' => '/docs'],
+                        ['label' => 'Lihat FAQ', 'url' => '/faq'],
+                    ],
+                ], 429);
+            });
+        });
+
         if ($this->app->isProduction()) {
             $nodeSecret = (string) config('services.whatsapp_node.secret', '');
             if ($nodeSecret === '' || $nodeSecret === 'internal_secret_token' || strlen($nodeSecret) < 16) {

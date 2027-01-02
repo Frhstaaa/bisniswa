@@ -18,6 +18,7 @@ use App\Http\Controllers\BroadcastController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\HelpAssistantController;
 use App\Http\Controllers\InboxController;
 use App\Http\Controllers\LandingController;
 use App\Http\Controllers\MessageLogController;
@@ -39,6 +40,10 @@ Route::get('/paket-harga', [LandingController::class, 'pricing'])->name('landing
 Route::get('/faq', [LandingController::class, 'faq'])->name('landing.faq');
 Route::get('/syarat-layanan', [LandingController::class, 'terms'])->name('landing.terms');
 Route::get('/kebijakan-privasi', [LandingController::class, 'privacy'])->name('landing.privacy');
+
+// In-App Guardrailed AI Help Assistant (SAPA-only context + rate-limited)
+Route::get('/assistant/quota', [HelpAssistantController::class, 'quota'])->name('assistant.quota')->middleware('throttle:30,1');
+Route::post('/assistant/ask', [HelpAssistantController::class, 'ask'])->name('assistant.ask')->middleware('throttle:ai-assistant');
 
 // Authentication
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -207,6 +212,7 @@ Route::middleware(['auth:admin', 'superadmin'])->prefix('admin')->name('admin.')
     Route::middleware('superadmin:manage_settings')->group(function () {
         Route::get('/settings', [AdminSettingController::class, 'index'])->name('settings.index');
         Route::post('/settings', [AdminSettingController::class, 'update'])->name('settings.update');
+        Route::post('/settings/test-ai', [AdminSettingController::class, 'testAiConnection'])->name('settings.test-ai');
     });
 
     // Admin Two-Factor Authentication (TOTP / Google Authenticator)

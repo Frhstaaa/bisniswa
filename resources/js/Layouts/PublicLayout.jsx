@@ -2,6 +2,7 @@ import React, { useState, useEffect, createContext, useContext } from 'react';
 import { Head, Link, usePage } from '@inertiajs/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import AuthModal from '../Components/AuthModal';
+import HelpAssistantWidget from '../Components/HelpAssistantWidget';
 import Toast from '../Components/ui/toast';
 import PageTransition from '../Components/PageTransition';
 import { useGsapReveal } from '../hooks/useGsapReveal';
@@ -520,6 +521,9 @@ export default function PublicLayout({
                     initialBillingCycle={authModalCycle}
                     plans={safePlans}
                 />
+
+                {/* Guardrailed In-App AI Help Assistant */}
+                <HelpAssistantWidget />
             </div>
         </PublicAuthContext.Provider>
     );

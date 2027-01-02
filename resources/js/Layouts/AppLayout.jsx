@@ -35,6 +35,7 @@ import {
 import Toast from '../Components/ui/toast';
 import { Alert, AlertTitle, AlertDescription } from '../Components/ui/alert';
 import OnboardingGuideModal from '../Components/OnboardingGuideModal';
+import HelpAssistantWidget from '../Components/HelpAssistantWidget';
 import PageTransition from '../Components/PageTransition';
 import { Button } from '../Components/ui/button';
 import { Badge } from '../Components/ui/badge';
@@ -725,6 +726,9 @@ export default function AppLayout({ children, title }) {
                 isOpen={isGuideModalOpen}
                 onClose={() => setIsGuideModalOpen(false)}
             />
+
+            {/* Guardrailed In-App AI Help Assistant (Client Workspace) */}
+            {!isAdminRoute && <HelpAssistantWidget aboveMobileDock />}
         </div>
     );
 }
