@@ -9,6 +9,7 @@ use App\Models\Device;
 use App\Models\Message;
 use App\Models\Subscription;
 use App\Rules\SafePublicUrlRule;
+use App\Services\Billing\SubscriptionService;
 use App\Services\WhatsApp\AntiBanThrottleService;
 use App\Services\WhatsApp\BroadcastDispatcher;
 use App\Traits\HasWorkspaceContext;
@@ -28,7 +29,8 @@ class BroadcastController extends Controller
 
     public function __construct(
         protected AntiBanThrottleService $throttleService,
-        protected BroadcastDispatcher $dispatcher
+        protected BroadcastDispatcher $dispatcher,
+        protected SubscriptionService $subscriptionService
     ) {}
 
     public function index(Request $request): Response
@@ -67,7 +69,14 @@ class BroadcastController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $workspace = $this->getWorkspace($request);
-        $subscription = Subscription::where('workspace_id', $workspace->id)->first();
+        $subscription = Subscription::with('plan')->where('workspace_id', $workspace->id)->first();
+
+        $restriction = $this->subscriptionService->getSendRestrictionReason($workspace->id);
+        if ($restriction !== null) {
+            return redirect()->back()
+                ->with('error', $restriction)
+                ->withErrors(['recipients_raw' => $restriction]);
+        }
 
         $validated = $request->validate([
             'name' => 'required|string|max:150',
@@ -168,7 +177,7 @@ class BroadcastController extends Controller
             return redirect()->back()->withErrors(['recipients_raw' => "Sisa kuota pesan ({$subscription->remaining_message_quota}) tidak mencukupi untuk broadcast ({$totalRecipients} nomor)."]);
         }
 
-        $dailyLimit = $subscription?->plan?->limits['daily_broadcast_limit'] ?? null;
+        $dailyLimit = $subscription?->effectiveDailyBroadcastLimit();
         if ($dailyLimit !== null && (int) $dailyLimit > 0) {
             $sentToday = Message::where('workspace_id', $workspace->id)
                 ->whereNotNull('campaign_id')

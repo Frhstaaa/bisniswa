@@ -138,10 +138,14 @@ export default function Pricing({ plans = [], stats = {} }) {
         const maxDev = plan.limits?.max_devices ?? plan.max_devices ?? 1;
         const quota = plan.limits?.monthly_message_quota ?? plan.monthly_message_quota ?? 5000;
         const rateLimit = plan.limits?.api_rate_limit_per_minute ?? (maxDev >= 5 ? 120 : maxDev >= 3 ? 60 : 30);
+        const isTrial = plan.slug === 'free-trial-7d' || Boolean(plan.features?.is_trial_promo) || Number(plan.price_monthly ?? plan.price ?? 0) <= 0;
+        const trialDays = plan.limits?.trial_days ?? 7;
 
         const list = [
             `${maxDev} Perangkat WhatsApp Terhubung`,
-            `Kuota ${Number(quota).toLocaleString('id-ID')} Pesan per Bulan`,
+            isTrial
+                ? `Kuota ${Number(quota).toLocaleString('id-ID')} Pesan (Masa Trial ${trialDays} Hari)`
+                : `Kuota ${Number(quota).toLocaleString('id-ID')} Pesan per Bulan`,
             'Akses SAPA UltraSync Engine Resmi',
             'Live Chat Inbox 2 Arah Real-time',
         ];

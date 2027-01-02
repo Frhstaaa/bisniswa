@@ -55,10 +55,16 @@ export default function Register({ plans = [], selectedPlanSlug }) {
                     </div>
                     <div>
                         <label htmlFor="billing-cycle" className="text-sm font-medium text-slate-700">Pembayaran</label>
-                        <select id="billing-cycle" value={data.billing_cycle} onChange={(event) => setData('billing_cycle', event.target.value)} className={inputClassName}>
-                            <option value="monthly">Bulanan</option>
-                            <option value="annually">Tahunan</option>
-                        </select>
+                        {selectedPlan && (Number(selectedPlan.price_monthly) <= 0 || selectedPlan.slug === 'free-trial-7d') ? (
+                            <div className="mt-1.5 flex h-11 items-center rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 text-sm font-semibold text-emerald-700">
+                                Gratis {selectedPlan.limits?.trial_days ?? 7} Hari (Tanpa Kartu Kredit)
+                            </div>
+                        ) : (
+                            <select id="billing-cycle" value={data.billing_cycle} onChange={(event) => setData('billing_cycle', event.target.value)} className={inputClassName}>
+                                <option value="monthly">Bulanan</option>
+                                <option value="annually">Tahunan</option>
+                            </select>
+                        )}
                     </div>
                 </div>
 

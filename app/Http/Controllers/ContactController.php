@@ -350,8 +350,13 @@ class ContactController extends Controller
      */
     protected function getMaxContactsLimit(mixed $workspace): ?int
     {
-        $limit = $workspace?->subscription?->plan?->limits['max_contacts'] ?? null;
+        $subscription = $workspace?->subscription;
+        if ($subscription) {
+            $subscription->loadMissing('plan');
 
-        return $limit !== null && (int) $limit > 0 ? (int) $limit : null;
+            return $subscription->effectiveMaxContacts();
+        }
+
+        return null;
     }
 }

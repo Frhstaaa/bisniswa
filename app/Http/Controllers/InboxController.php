@@ -9,6 +9,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Rules\SafePublicUrlRule;
+use App\Services\Billing\SubscriptionService;
 use App\Services\WhatsApp\WhatsAppGatewayService;
 use App\Traits\HasWorkspaceContext;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +24,8 @@ class InboxController extends Controller
     use HasWorkspaceContext;
 
     public function __construct(
-        protected WhatsAppGatewayService $gateway
+        protected WhatsAppGatewayService $gateway,
+        protected SubscriptionService $subscriptionService
     ) {}
 
     /**
@@ -229,18 +231,19 @@ class InboxController extends Controller
         }
         $normalizedPhone = '+'.$rawPhone;
 
-        // Check if subscription message quota is exhausted
+        // Enforce real-time subscription validity (trial expiry, suspension, pause, and quota)
         $subscription = Subscription::where('workspace_id', $workspace->id)->first();
-        if ($subscription && $subscription->remaining_message_quota <= 0) {
+        $restriction = $this->subscriptionService->getSendRestrictionReason($workspace->id);
+        if ($restriction !== null) {
             if ($request->wantsJson() || $request->ajax()) {
                 return response()->json([
                     'success' => false,
-                    'error' => 'Sisa kuota pesan WhatsApp Anda sudah habis (0). Harap lakukan top up saldo kuota atau perbarui paket langganan.',
+                    'error' => $restriction,
                 ], 422);
             }
 
             return redirect()->route('inbox.index', ['phone' => $normalizedPhone])
-                ->with('error', 'Sisa kuota pesan WhatsApp Anda sudah habis (0). Harap lakukan top up saldo kuota atau perbarui paket langganan.');
+                ->with('error', $restriction);
         }
 
         $device = ! empty($validated['device_id'])
@@ -275,9 +278,11 @@ class InboxController extends Controller
             'sent_at' => $errorMessage ? null : now(),
         ]);
 
-        // Deduct subscription message quota if subscription exists
-        if ($subscription && $subscription->remaining_message_quota > 0) {
-            $subscription->decrement('remaining_message_quota');
+        // Atomically deduct message quota only when outbound delivery succeeds
+        if ($subscription && ! $errorMessage) {
+            Subscription::where('id', $subscription->id)
+                ->where('remaining_message_quota', '>', 0)
+                ->decrement('remaining_message_quota');
         }
 
         if ($request->wantsJson() || $request->ajax()) {

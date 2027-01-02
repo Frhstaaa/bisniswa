@@ -80,8 +80,9 @@ class AuthController extends Controller
 
     public function showRegister(Request $request): Response
     {
-        $plans = Plan::where('is_active', true)->get();
-        $selectedPlanSlug = preg_replace('/[^a-zA-Z0-9\-_]/', '', (string) $request->query('plan', 'enterprise-pro'));
+        $plans = Plan::where('is_active', true)->orderBy('price_monthly', 'asc')->get();
+        $defaultSlug = $plans->firstWhere('slug', 'free-trial-7d')?->slug ?? 'enterprise-pro';
+        $selectedPlanSlug = preg_replace('/[^a-zA-Z0-9\-_]/', '', (string) $request->query('plan', $defaultSlug));
 
         return Inertia::render('Auth/Register', [
             'plans' => $plans,
@@ -114,7 +115,30 @@ class AuthController extends Controller
 
         $cleanName = strip_tags(trim($validated['name']));
         $cleanWorkspace = strip_tags(trim($validated['workspace_name']));
-        $cleanPhone = preg_replace('/[^\d\+]/', '', trim($validated['phone']));
+        $digitsOnly = preg_replace('/\D/', '', trim($validated['phone'])) ?? '';
+        if (str_starts_with($digitsOnly, '0')) {
+            $digitsOnly = '62'.substr($digitsOnly, 1);
+        } elseif (! str_starts_with($digitsOnly, '62') && strlen($digitsOnly) <= 12) {
+            $digitsOnly = '62'.$digitsOnly;
+        }
+        $cleanPhone = '+'.$digitsOnly;
+        $phoneVariants = array_values(array_unique(array_filter([
+            $cleanPhone,
+            $digitsOnly,
+            str_starts_with($digitsOnly, '62') ? '0'.substr($digitsOnly, 2) : null,
+            trim($validated['phone']),
+        ])));
+
+        if (
+            User::whereIn('phone', $phoneVariants)->exists()
+            || Workspace::whereIn('phone', $phoneVariants)->exists()
+        ) {
+            return back()
+                ->withErrors([
+                    'phone' => 'Nomor WhatsApp ini sudah terdaftar pada akun lain. Masa uji coba gratis 7 hari hanya berlaku satu kali per akun/nomor.',
+                ])
+                ->withInput($request->except('password', 'password_confirmation'));
+        }
 
         $baseSlug = Str::slug($cleanWorkspace);
         if (empty($baseSlug)) {
@@ -141,14 +165,12 @@ class AuthController extends Controller
             'phone' => $cleanPhone,
         ]);
 
-        // 3. Create Limited Trial Subscription (Paid plans require verified payment approval)
+        // 3. Create Limited 7-Day Trial Subscription (Strict expiry: 0 grace days; paid plans require verified payment)
         $plan = Plan::findOrFail($validated['plan_id']);
-        $isTrialPromo = $plan->slug === 'free-trial-7d'
-            || (bool) ($plan->features['is_trial_promo'] ?? false)
-            || (float) $plan->price_monthly <= 0;
-        $trialDays = max(1, (int) ($plan->limits['trial_days'] ?? 7));
+        $isTrialPromo = $plan->isTrialPromo();
+        $trialDays = $plan->trialDays();
         $trialQuota = $isTrialPromo
-            ? (int) ($plan->limits['monthly_message_quota'] ?? 500)
+            ? max(1, (int) ($plan->limits['monthly_message_quota'] ?? 500))
             : 500;
 
         $subscription = Subscription::create([
@@ -157,7 +179,7 @@ class AuthController extends Controller
             'status' => 'trial',
             'starts_at' => now(),
             'ends_at' => now()->addDays($trialDays),
-            'grace_period_days' => 3,
+            'grace_period_days' => 0,
             'monthly_message_quota' => $trialQuota,
             'remaining_message_quota' => $trialQuota,
         ]);

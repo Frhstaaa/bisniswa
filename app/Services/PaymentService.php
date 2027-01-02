@@ -24,6 +24,10 @@ class PaymentService
      */
     public function approvePayment(Payment $payment, ?int $adminId = null, ?string $notes = null): Payment
     {
+        if ($payment->status === 'paid' && $payment->paid_at !== null) {
+            return $payment;
+        }
+
         $paidPayment = $this->paymentRepo->markAsPaid($payment, $notes);
 
         $workspace = $payment->workspace;
@@ -38,20 +42,31 @@ class PaymentService
             $subscription = $workspace->subscription;
 
             if ($subscription) {
-                // Determine new end date
-                $currentEnd = Carbon::parse($subscription->ends_at);
-                $baseDate = $currentEnd->isPast() ? now() : $currentEnd;
+                $wasTrialOrExpired = $subscription->isTrial()
+                    || $subscription->isExpired()
+                    || in_array($subscription->status, ['suspended', 'expired'], true);
+
+                // Determine new period: fresh paid period when upgrading from trial/expired, otherwise extend active end date
+                $currentEnd = $subscription->ends_at ? Carbon::parse($subscription->ends_at) : now();
+                $baseDate = ($wasTrialOrExpired || $currentEnd->isPast()) ? now() : $currentEnd;
+                $newStartsAt = $wasTrialOrExpired ? now() : ($subscription->starts_at ?? now());
                 $newEndDate = $baseDate->copy()->addDays($daysToAdd);
 
+                $previousPlanId = $subscription->plan_id;
+                $previousStatus = $subscription->status;
                 $previousEnd = $subscription->ends_at;
                 $previousQuota = $subscription->remaining_message_quota;
 
-                $addedQuota = ($plan->limits['monthly_message_quota'] ?? 5000) * $quotaMultiplier;
+                $addedQuota = (int) (($plan->limits['monthly_message_quota'] ?? 5000) * $quotaMultiplier);
                 $newQuota = $subscription->remaining_message_quota + $addedQuota;
 
                 $subscription->update([
+                    'plan_id' => $plan->id,
                     'status' => 'active',
+                    'starts_at' => $newStartsAt,
                     'ends_at' => $newEndDate,
+                    'grace_period_days' => 3,
+                    'monthly_message_quota' => $addedQuota,
                     'remaining_message_quota' => $newQuota,
                     'paused_at' => null,
                 ]);
@@ -61,14 +76,17 @@ class PaymentService
                     'subscription_id' => $subscription->id,
                     'admin_user_id' => $adminId,
                     'action' => 'PAYMENT_APPROVED',
-                    'reason' => "Pembayaran Invoice {$payment->invoice_number} ({$payment->billing_cycle}) sebesar Rp ".number_format($payment->amount, 0, ',', '.').' disetujui.',
+                    'reason' => "Pembayaran Invoice {$payment->invoice_number} ({$payment->billing_cycle}) sebesar Rp ".number_format($payment->amount, 0, ',', '.')." disetujui — paket {$plan->name} aktif.",
                     'previous_value' => [
+                        'plan_id' => $previousPlanId,
                         'ends_at' => $previousEnd instanceof Carbon ? $previousEnd->toIso8601String() : $previousEnd,
                         'remaining_message_quota' => $previousQuota,
-                        'status' => $subscription->getOriginal('status'),
+                        'status' => $previousStatus,
                     ],
                     'new_value' => [
+                        'plan_id' => $plan->id,
                         'ends_at' => $newEndDate->toIso8601String(),
+                        'monthly_message_quota' => $addedQuota,
                         'remaining_message_quota' => $newQuota,
                         'status' => 'active',
                     ],
@@ -77,7 +95,7 @@ class PaymentService
                 // Create brand new subscription
                 $startsAt = now();
                 $endsAt = now()->addDays($daysToAdd);
-                $quota = ($plan->limits['monthly_message_quota'] ?? 5000) * $quotaMultiplier;
+                $quota = (int) (($plan->limits['monthly_message_quota'] ?? 5000) * $quotaMultiplier);
 
                 $newSubscription = Subscription::create([
                     'workspace_id' => $workspace->id,
@@ -97,7 +115,9 @@ class PaymentService
                     'reason' => "Aktivasi langganan baru ({$payment->billing_cycle}) via Invoice {$payment->invoice_number}.",
                     'previous_value' => [],
                     'new_value' => [
+                        'plan_id' => $plan->id,
                         'ends_at' => $endsAt->toIso8601String(),
+                        'monthly_message_quota' => $quota,
                         'remaining_message_quota' => $quota,
                         'status' => 'active',
                     ],
@@ -116,6 +136,7 @@ class PaymentService
     public function createManualPayment(array $data, ?int $adminId = null): Payment
     {
         $invoiceNumber = 'INV-'.now()->format('Ymd').'-'.strtoupper(Str::random(5));
+        $shouldApproveImmediately = ($data['status'] ?? '') === 'paid';
 
         $payment = $this->paymentRepo->recordPayment([
             'invoice_number' => $invoiceNumber,
@@ -125,13 +146,13 @@ class PaymentService
             'amount' => $data['amount'],
             'payment_method' => $data['payment_method'] ?? 'manual_admin',
             'billing_cycle' => $data['billing_cycle'] ?? 'monthly',
-            'status' => $data['status'] ?? 'pending',
-            'paid_at' => ($data['status'] ?? '') === 'paid' ? now() : null,
+            'status' => $shouldApproveImmediately ? 'pending' : ($data['status'] ?? 'pending'),
+            'paid_at' => null,
             'notes' => $data['notes'] ?? 'Dibuat secara manual oleh Super Admin',
         ]);
 
-        if ($payment->status === 'paid') {
-            $this->approvePayment($payment, $adminId, $payment->notes);
+        if ($shouldApproveImmediately) {
+            return $this->approvePayment($payment, $adminId, $payment->notes);
         }
 
         return $payment;

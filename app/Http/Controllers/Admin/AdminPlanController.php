@@ -23,7 +23,7 @@ class AdminPlanController extends Controller
         $statusFilter = $request->query('status', 'all');
 
         $query = Plan::withCount(['subscriptions as active_subscriptions_count' => function ($q) {
-            $q->whereIn('status', ['active', 'grace_period']);
+            $q->whereIn('status', ['active', 'trial', 'grace_period']);
         }]);
 
         if (! empty($search)) {
@@ -47,7 +47,7 @@ class AdminPlanController extends Controller
             'active_plans' => Plan::where('is_active', true)->count(),
             'inactive_plans' => Plan::where('is_active', false)->count(),
             'total_subscribers' => (int) Plan::withCount(['subscriptions' => function ($q) {
-                $q->whereIn('status', ['active', 'grace_period']);
+                $q->whereIn('status', ['active', 'trial', 'grace_period']);
             }])->get()->sum('subscriptions_count'),
         ];
 
@@ -96,21 +96,21 @@ class AdminPlanController extends Controller
             $counter++;
         }
 
-        $limits = [
+        $limits = array_merge($plan->limits ?? [], [
             'max_devices' => (int) $validated['max_devices'],
             'monthly_message_quota' => (int) $validated['monthly_message_quota'],
             'daily_broadcast_limit' => (int) $validated['daily_broadcast_limit'],
             'api_rate_limit_per_minute' => (int) $validated['api_rate_limit_per_minute'],
-        ];
+        ]);
 
-        $features = [
+        $features = array_merge($plan->features ?? [], [
             'spintax_enabled' => $request->boolean('spintax_enabled'),
             'auto_reply' => $request->boolean('auto_reply'),
             'webhook_access' => $request->boolean('webhook_access'),
             'schedule_broadcast' => $request->boolean('schedule_broadcast'),
             'multi_agent' => $request->boolean('multi_agent'),
             'ai_bot' => $request->boolean('ai_bot'),
-        ];
+        ]);
 
         Plan::create([
             'name' => $validated['name'],
@@ -158,21 +158,21 @@ class AdminPlanController extends Controller
             ? Str::slug($validated['slug'])
             : $plan->slug;
 
-        $limits = [
+        $limits = array_merge($plan->limits ?? [], [
             'max_devices' => (int) $validated['max_devices'],
             'monthly_message_quota' => (int) $validated['monthly_message_quota'],
             'daily_broadcast_limit' => (int) $validated['daily_broadcast_limit'],
             'api_rate_limit_per_minute' => (int) $validated['api_rate_limit_per_minute'],
-        ];
+        ]);
 
-        $features = [
+        $features = array_merge($plan->features ?? [], [
             'spintax_enabled' => $request->boolean('spintax_enabled'),
             'auto_reply' => $request->boolean('auto_reply'),
             'webhook_access' => $request->boolean('webhook_access'),
             'schedule_broadcast' => $request->boolean('schedule_broadcast'),
             'multi_agent' => $request->boolean('multi_agent'),
             'ai_bot' => $request->boolean('ai_bot'),
-        ];
+        ]);
 
         $plan->update([
             'name' => $validated['name'],
@@ -217,7 +217,7 @@ class AdminPlanController extends Controller
         $plan = Plan::findOrFail($id);
 
         $activeSubscriptions = $plan->subscriptions()
-            ->whereIn('status', ['active', 'grace_period'])
+            ->whereIn('status', ['active', 'trial', 'grace_period'])
             ->count();
 
         if ($activeSubscriptions > 0) {

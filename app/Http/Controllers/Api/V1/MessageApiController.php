@@ -381,11 +381,13 @@ class MessageApiController extends Controller
         if (! $subscription || ! $this->subscriptionService->canSend($workspace->id)) {
             $monthly = (int) ($subscription?->monthly_message_quota ?? 0);
             $remaining = (int) ($subscription?->remaining_message_quota ?? 0);
+            $reason = $this->subscriptionService->getSendRestrictionReason($workspace->id)
+                ?? 'Payment Required: Langganan tidak aktif, expired, atau sisa kuota pesan telah habis.';
             $this->recordLog($apiKey, $request, 402, $started, ['phone' => $normalizedPhone, 'error' => 'QUOTA_EXHAUSTED']);
 
             return response()->json([
                 'status' => false,
-                'message' => 'Payment Required: Langganan tidak aktif, expired, atau sisa kuota pesan telah habis.',
+                'message' => $reason,
                 'error_code' => 'QUOTA_EXHAUSTED',
                 'quota' => [
                     'monthly_total' => $monthly,
@@ -711,16 +713,18 @@ class MessageApiController extends Controller
         if (! $subscription || ! $this->subscriptionService->canSend($workspace->id) || $subscription->remaining_message_quota < $totalRecipients) {
             $monthly = (int) ($subscription?->monthly_message_quota ?? 0);
             $remaining = (int) ($subscription?->remaining_message_quota ?? 0);
+            $reason = $this->subscriptionService->getSendRestrictionReason($workspace->id)
+                ?? 'Kuota pesan bulanan tidak mencukupi atau langganan tidak aktif.';
             $this->recordLog($apiKey, $request, 402, $started, ['recipients' => $totalRecipients, 'error' => 'QUOTA_EXHAUSTED']);
 
             return response()->json([
                 'status' => false,
-                'message' => 'Kuota pesan bulanan tidak mencukupi atau langganan tidak aktif.',
+                'message' => $reason,
                 'error_code' => 'QUOTA_EXHAUSTED',
             ], 402, $this->quotaHeaders($monthly, $remaining));
         }
 
-        $dailyLimit = $subscription->plan?->limits['daily_broadcast_limit'] ?? null;
+        $dailyLimit = $subscription->effectiveDailyBroadcastLimit();
         if ($dailyLimit !== null && (int) $dailyLimit > 0) {
             $sentToday = Message::where('workspace_id', $workspace->id)
                 ->whereNotNull('campaign_id')

@@ -158,10 +158,14 @@ export default function Dashboard({
     ];
 
     // Compute metric percentages
-    const quotaUsed = Math.max(0, (stats?.monthly_quota || 5000) - (stats?.remaining_quota || 0));
-    const quotaPercent = Math.min(100, Math.round(((stats?.remaining_quota || 0) / Math.max(1, stats?.monthly_quota || 5000)) * 100));
+    const quotaTotal = Math.max(1, stats?.monthly_quota || 5000);
+    const quotaUsed = Math.max(0, quotaTotal - (stats?.remaining_quota || 0));
+    const quotaPercent = Math.min(100, Math.round(((stats?.remaining_quota || 0) / quotaTotal) * 100));
     const devicePercent = Math.min(100, Math.round(((stats?.connected_devices || 0) / Math.max(1, maxAllowedDevices)) * 100));
-    const cyclePercent = Math.min(100, Math.max(0, Math.round(((stats?.days_remaining || 0) / 30) * 100)));
+    const totalCycleDays = Math.max(1, stats?.total_duration_days || (stats?.is_trial ? 7 : 30));
+    const cyclePercent = Math.min(100, Math.max(0, Math.round(((stats?.days_remaining || 0) / totalCycleDays) * 100)));
+    const isTrialWarning = Boolean(stats?.is_trial) ? (stats?.days_remaining || 0) <= 2 : (stats?.days_remaining || 0) <= 5;
+    const isSubscriptionBlocked = Boolean(stats?.restriction_reason);
 
     const renderMessageStatus = (status) => {
         if (status === 'read') {
@@ -370,6 +374,41 @@ export default function Dashboard({
                     </div>
                 </div>
 
+                {/* ================= 1A. TRIAL / EXPIRED STATUS BANNER ================= */}
+                {isSubscriptionBlocked ? (
+                    <div className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50/90 p-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="space-y-0.5">
+                            <div className="text-xs font-bold uppercase tracking-wider text-red-700">
+                                {stats?.is_trial ? 'Masa Uji Coba 7 Hari Berakhir / Kuota Habis' : 'Langganan Memerlukan Perpanjangan'}
+                            </div>
+                            <p className="text-xs text-red-800">{stats?.restriction_reason}</p>
+                        </div>
+                        <Link href="/subscriptions" className="shrink-0">
+                            <Button size="sm" className="h-9 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg cursor-pointer">
+                                Upgrade Paket Sekarang →
+                            </Button>
+                        </Link>
+                    </div>
+                ) : stats?.is_trial && (
+                    <div className="flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="space-y-0.5">
+                            <div className="flex items-center gap-2 text-xs font-bold text-emerald-800">
+                                <span className="inline-flex size-2 rounded-full bg-emerald-500" />
+                                <span>Promo Free Trial 7 Hari Aktif</span>
+                            </div>
+                            <p className="text-xs text-emerald-900/80">
+                                Sisa <strong>{stats?.days_remaining ?? 0} hari</strong> (berakhir {stats?.ends_at}) · Sisa kuota{' '}
+                                <strong>{(stats?.remaining_quota ?? 0).toLocaleString('id-ID')}</strong> / {(stats?.monthly_quota ?? 500).toLocaleString('id-ID')} pesan · Maks. {maxAllowedDevices} perangkat WA.
+                            </p>
+                        </div>
+                        <Link href="/subscriptions" className="shrink-0">
+                            <Button size="sm" className="h-9 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg cursor-pointer">
+                                Upgrade ke Paket Berbayar →
+                            </Button>
+                        </Link>
+                    </div>
+                )}
+
                 {/* ================= 1B. ONBOARDING CHECKLIST (NEW WORKSPACE) ================= */}
                 {(devicesList.length === 0 || (stats?.sent_today === 0 && messagesList.length === 0)) && (
                     <Card className="border-[#91caff] bg-[#f0f7ff]">
@@ -494,7 +533,7 @@ export default function Dashboard({
                             />
                         </CardContent>
                         <CardFooter className="pt-0 text-xs text-[#8c8c8c]">
-                            Terpakai <strong className="text-[#262626] mx-1">{quotaUsed.toLocaleString('id-ID')}</strong> dari {(stats?.monthly_quota || 5000).toLocaleString('id-ID')} /bln
+                            Terpakai <strong className="text-[#262626] mx-1">{quotaUsed.toLocaleString('id-ID')}</strong> dari {(stats?.monthly_quota || 5000).toLocaleString('id-ID')} {stats?.is_trial ? '(Trial 7 Hari)' : '/bln'}
                         </CardFooter>
                     </Card>
 
@@ -505,13 +544,27 @@ export default function Dashboard({
                                 <CardDescription className="font-medium">Masa Aktif</CardDescription>
                                 <span className={cn(
                                     'inline-flex items-center gap-1.5 text-xs font-semibold',
-                                    (stats?.days_remaining || 0) > 5 ? 'text-[#52c41a]' : 'text-[#ff4d4f]'
+                                    stats?.is_expired || stats?.subscription_status === 'suspended'
+                                        ? 'text-[#ff4d4f]'
+                                        : isTrialWarning
+                                            ? 'text-[#faad14]'
+                                            : 'text-[#52c41a]'
                                 )}>
                                     <span className={cn(
                                         'size-1.5 rounded-full',
-                                        (stats?.days_remaining || 0) > 5 ? 'bg-[#52c41a]' : 'bg-[#ff4d4f]'
+                                        stats?.is_expired || stats?.subscription_status === 'suspended'
+                                            ? 'bg-[#ff4d4f]'
+                                            : isTrialWarning
+                                                ? 'bg-[#faad14]'
+                                                : 'bg-[#52c41a]'
                                     )} />
-                                    {(stats?.days_remaining || 0) > 0 ? 'Aktif' : 'Expired'}
+                                    {stats?.subscription_status === 'suspended'
+                                        ? 'Ditangguhkan'
+                                        : stats?.is_expired
+                                            ? 'Expired'
+                                            : stats?.is_trial
+                                                ? 'Trial Aktif'
+                                                : 'Aktif'}
                                 </span>
                             </div>
                             <CardTitle className="text-2xl sm:text-3xl font-bold font-mono tracking-tight pt-1">
@@ -522,11 +575,18 @@ export default function Dashboard({
                         <CardContent className="flex flex-col gap-2.5 pb-4">
                             <Progress
                                 value={cyclePercent}
-                                indicatorClassName={(stats?.days_remaining || 0) > 5 ? 'bg-[#52c41a]' : 'bg-[#faad14]'}
+                                indicatorClassName={
+                                    stats?.is_expired || stats?.subscription_status === 'suspended'
+                                        ? 'bg-[#ff4d4f]'
+                                        : isTrialWarning
+                                            ? 'bg-[#faad14]'
+                                            : 'bg-[#52c41a]'
+                                }
                             />
                         </CardContent>
                         <CardFooter className="pt-0 text-xs text-[#8c8c8c]">
-                            Paket <strong className="text-[#262626] mx-1">{stats?.plan_name || 'Starter Lite'}</strong> (Grace 3 hari)
+                            Paket <strong className="text-[#262626] mx-1">{stats?.plan_name || 'Starter Lite'}</strong>{' '}
+                            {stats?.is_trial ? '(Berakhir ' + (stats?.ends_at || '-') + ')' : '(Grace 3 hari)'}
                         </CardFooter>
                     </Card>
                 </div>

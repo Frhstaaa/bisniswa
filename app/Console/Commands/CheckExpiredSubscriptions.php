@@ -30,10 +30,10 @@ class CheckExpiredSubscriptions extends Command
 
         foreach ($candidates as $subscription) {
             $previousStatus = $subscription->status;
-            $graceDays = max(0, (int) $subscription->grace_period_days);
+            $graceDays = $previousStatus === 'trial' ? 0 : max(0, (int) $subscription->grace_period_days);
             $graceEnd = $subscription->ends_at->copy()->addDays($graceDays);
 
-            if ($now->lessThanOrEqualTo($graceEnd) && $previousStatus !== 'grace_period') {
+            if ($graceDays > 0 && $now->lessThanOrEqualTo($graceEnd) && $previousStatus !== 'grace_period') {
                 $subscription->update(['status' => 'grace_period']);
                 SubscriptionAudit::create([
                     'subscription_id' => $subscription->id,
@@ -49,10 +49,12 @@ class CheckExpiredSubscriptions extends Command
                 SubscriptionAudit::create([
                     'subscription_id' => $subscription->id,
                     'admin_user_id' => null,
-                    'action' => 'AUTO_SUSPENDED',
+                    'action' => $previousStatus === 'trial' ? 'AUTO_TRIAL_EXPIRED' : 'AUTO_SUSPENDED',
                     'previous_value' => ['status' => $previousStatus],
                     'new_value' => ['status' => 'suspended'],
-                    'reason' => "Masa tenggang berakhir ({$graceEnd->toDateTimeString()}); langganan ditangguhkan otomatis.",
+                    'reason' => $previousStatus === 'trial'
+                        ? "Masa uji coba gratis berakhir ({$subscription->ends_at->toDateTimeString()}); langganan ditangguhkan otomatis hingga upgrade paket."
+                        : "Masa tenggang berakhir ({$graceEnd->toDateTimeString()}); langganan ditangguhkan otomatis.",
                 ]);
                 $suspended++;
             }

@@ -22,7 +22,7 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 import { Progress } from '../../Components/ui/progress';
 import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from '../../Components/ui/table';
 
-export default function SubscriptionsIndex({ workspace, subscription, plans = [], audits = [], payments = [] }) {
+export default function SubscriptionsIndex({ workspace, subscription, subscriptionMeta = {}, plans = [], audits = [], payments = [] }) {
     const { props } = usePage();
     const isSuperAdmin = props?.auth?.user?.role === 'superadmin';
 
@@ -100,16 +100,24 @@ export default function SubscriptionsIndex({ workspace, subscription, plans = []
         }
     };
 
-    const daysRemaining = subscription
-        ? Math.max(0, Math.ceil((new Date(subscription.ends_at) - new Date()) / (1000 * 60 * 60 * 24)))
-        : 24;
+    const isTrial = Boolean(subscriptionMeta?.is_trial ?? subscription?.status === 'trial');
+    const isExpired = Boolean(subscriptionMeta?.is_expired ?? (subscription?.ends_at && new Date(subscription.ends_at) < new Date()));
+    const isSuspended = subscription?.status === 'suspended';
+    const restrictionReason = subscriptionMeta?.restriction_reason || null;
+    const daysRemaining = typeof subscriptionMeta?.days_remaining === 'number'
+        ? subscriptionMeta.days_remaining
+        : (subscription
+            ? Math.max(0, Math.ceil((new Date(subscription.ends_at) - new Date()) / (1000 * 60 * 60 * 24)))
+            : 0);
+    const totalDurationDays = Math.max(1, subscriptionMeta?.total_duration_days ?? (isTrial ? 7 : 30));
+    const effectiveMaxDevices = subscriptionMeta?.effective_max_devices ?? (isTrial ? 1 : (subscription?.plan?.limits?.max_devices || 1));
 
     const chosenPlan = plans.find((p) => p.id === parseInt(selectedPlanForCheckout)) || plans[0];
 
     const quotaPct = subscription
         ? Math.min(100, Math.round((subscription.remaining_message_quota / Math.max(1, subscription.monthly_message_quota)) * 100))
-        : 75;
-    const daysPct = Math.min(100, Math.max(0, Math.round((daysRemaining / 30) * 100)));
+        : 0;
+    const daysPct = Math.min(100, Math.max(0, Math.round((daysRemaining / totalDurationDays) * 100)));
 
     return (
         <AppLayout title="Kelola Langganan">
@@ -180,6 +188,42 @@ export default function SubscriptionsIndex({ workspace, subscription, plans = []
                     </div>
                 </div>
 
+                {/* ================= 1B. TRIAL / EXPIRED ALERT BANNER ================= */}
+                {restrictionReason ? (
+                    <div className="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50/90 p-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="space-y-0.5">
+                            <div className="text-xs font-bold uppercase tracking-wider text-red-700">
+                                {isTrial ? 'Masa Free Trial 7 Hari Berakhir / Kuota Habis' : 'Akses Pengiriman Dibatasi'}
+                            </div>
+                            <p className="text-xs text-red-800">{restrictionReason}</p>
+                        </div>
+                        <Button
+                            onClick={() => setIsCheckoutModalOpen(true)}
+                            className="h-9 shrink-0 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg cursor-pointer"
+                        >
+                            Upgrade Paket Sekarang →
+                        </Button>
+                    </div>
+                ) : isTrial && (
+                    <div className="flex flex-col gap-3 rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="space-y-0.5">
+                            <div className="text-xs font-bold text-emerald-800">
+                                Promo Free Trial 7 Hari Sedang Aktif
+                            </div>
+                            <p className="text-xs text-emerald-900/80">
+                                Sisa <strong>{daysRemaining} hari</strong> · Sisa kuota{' '}
+                                <strong>{(subscription?.remaining_message_quota ?? 0).toLocaleString('id-ID')}</strong> pesan · Maks. {effectiveMaxDevices} perangkat WA. Upgrade kapan saja tanpa kehilangan data kontak &amp; riwayat chat.
+                            </p>
+                        </div>
+                        <Button
+                            onClick={() => setIsCheckoutModalOpen(true)}
+                            className="h-9 shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg cursor-pointer"
+                        >
+                            Upgrade ke Paket Berbayar
+                        </Button>
+                    </div>
+                )}
+
                 {/* ================= 2. MANTIS STATS OVERVIEW CARDS ================= */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                     {/* Card 1: Masa Aktif */}
@@ -188,10 +232,28 @@ export default function SubscriptionsIndex({ workspace, subscription, plans = []
                             <div className="flex items-center justify-between">
                                 <CardDescription className="font-medium">Sisa Masa Aktif</CardDescription>
                                 <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
-                                    subscription?.paused_at ? 'text-[#faad14]' : 'text-[#52c41a]'
+                                    isExpired || isSuspended
+                                        ? 'text-[#ff4d4f]'
+                                        : subscription?.paused_at
+                                            ? 'text-[#faad14]'
+                                            : isTrial && daysRemaining <= 2
+                                                ? 'text-[#faad14]'
+                                                : 'text-[#52c41a]'
                                 }`}>
-                                    <span className={`size-1.5 rounded-full ${subscription?.paused_at ? 'bg-[#faad14]' : 'bg-[#52c41a]'}`} />
-                                    {subscription?.paused_at ? 'Dibekukan' : `${daysRemaining} Hari Tersisa`}
+                                    <span className={`size-1.5 rounded-full ${
+                                        isExpired || isSuspended
+                                            ? 'bg-[#ff4d4f]'
+                                            : subscription?.paused_at || (isTrial && daysRemaining <= 2)
+                                                ? 'bg-[#faad14]'
+                                                : 'bg-[#52c41a]'
+                                    }`} />
+                                    {subscription?.paused_at
+                                        ? 'Dibekukan'
+                                        : isSuspended
+                                            ? 'Ditangguhkan'
+                                            : isExpired
+                                                ? (isTrial ? 'Trial Berakhir' : 'Kedaluwarsa')
+                                                : `${daysRemaining} Hari Tersisa`}
                                 </span>
                             </div>
                             <CardTitle className="text-xl sm:text-2xl font-bold tracking-tight pt-1">
@@ -199,17 +261,26 @@ export default function SubscriptionsIndex({ workspace, subscription, plans = []
                                     day: 'numeric',
                                     month: 'long',
                                     year: 'numeric',
-                                }) : '30 November 2026'}
+                                }) : '-'}
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="pb-3">
-                            <Progress value={daysPct} indicatorClassName="bg-[#52c41a]" />
+                            <Progress
+                                value={daysPct}
+                                indicatorClassName={
+                                    isExpired || isSuspended
+                                        ? 'bg-[#ff4d4f]'
+                                        : isTrial && daysRemaining <= 2
+                                            ? 'bg-[#faad14]'
+                                            : 'bg-[#52c41a]'
+                                }
+                            />
                         </CardContent>
                         <CardFooter className="pt-0 flex justify-between items-center text-[11px] text-[#8c8c8c]">
-                            <span>Periode Aktif</span>
+                            <span>{isTrial ? 'Periode Free Trial (7 Hari)' : 'Periode Aktif'}</span>
                             <span className="font-semibold text-[#595959]">
-                                {subscription ? new Date(subscription.starts_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : '1 Nov'} -{' '}
-                                {subscription ? new Date(subscription.ends_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '30 Nov 2026'}
+                                {subscription ? new Date(subscription.starts_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) : '-'} -{' '}
+                                {subscription ? new Date(subscription.ends_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
                             </span>
                         </CardFooter>
                     </Card>
@@ -228,7 +299,7 @@ export default function SubscriptionsIndex({ workspace, subscription, plans = []
                                 </button>
                             </div>
                             <CardTitle className="text-2xl sm:text-3xl font-bold text-[#1677ff] tracking-tight font-mono pt-1">
-                                {subscription?.remaining_message_quota?.toLocaleString('id-ID') ?? '50.000'}
+                                {subscription?.remaining_message_quota?.toLocaleString('id-ID') ?? '0'}
                                 <span className="text-sm font-normal text-[#8c8c8c] font-sans ml-1.5">pesan</span>
                             </CardTitle>
                         </CardHeader>
@@ -236,9 +307,9 @@ export default function SubscriptionsIndex({ workspace, subscription, plans = []
                             <Progress value={quotaPct} indicatorClassName="bg-[#1677ff]" />
                         </CardContent>
                         <CardFooter className="pt-0 flex justify-between items-center text-[11px] text-[#8c8c8c]">
-                            <span>Total Alokasi Bulanan</span>
+                            <span>{isTrial ? 'Total Alokasi Trial' : 'Total Alokasi Bulanan'}</span>
                             <span className="font-semibold text-[#595959]">
-                                {subscription?.monthly_message_quota?.toLocaleString('id-ID') ?? '50.000'} kuota
+                                {subscription?.monthly_message_quota?.toLocaleString('id-ID') ?? '0'} kuota
                             </span>
                         </CardFooter>
                     </Card>
@@ -251,17 +322,19 @@ export default function SubscriptionsIndex({ workspace, subscription, plans = []
                                 <Zap className="size-4 text-[#faad14]" />
                             </div>
                             <CardTitle className="text-xl sm:text-2xl font-bold tracking-tight pt-1">
-                                {subscription?.plan?.name ?? 'Enterprise Pro'}
+                                {isTrial ? 'Free Trial 7 Hari' : (subscription?.plan?.name ?? 'Starter Lite')}
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="flex flex-col gap-1.5 text-[11px] text-[#595959]">
                             <div className="flex items-center justify-between">
                                 <span className="text-[#8c8c8c]">Batas Multi-Device</span>
-                                <span className="font-semibold text-[#262626]">{subscription?.plan?.limits?.max_devices || 5} Perangkat WA</span>
+                                <span className="font-semibold text-[#262626]">{effectiveMaxDevices} Perangkat WA</span>
                             </div>
                             <div className="flex items-center justify-between">
-                                <span className="text-[#8c8c8c]">UltraSync Engine</span>
-                                <span className="font-semibold text-[#52c41a]">Didukung</span>
+                                <span className="text-[#8c8c8c]">Status</span>
+                                <span className={`font-semibold ${isExpired || isSuspended ? 'text-[#ff4d4f]' : isTrial ? 'text-emerald-600' : 'text-[#52c41a]'}`}>
+                                    {isSuspended ? 'Ditangguhkan' : isExpired ? 'Berakhir' : isTrial ? 'Uji Coba Gratis' : 'Aktif Berbayar'}
+                                </span>
                             </div>
                             <div className="flex items-center justify-between">
                                 <span className="text-[#8c8c8c]">Anti-Ban Jitter</span>

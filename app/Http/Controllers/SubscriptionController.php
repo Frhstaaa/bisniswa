@@ -43,9 +43,23 @@ class SubscriptionController extends Controller
             ->limit(10)
             ->get();
 
+        $subscriptionMeta = [
+            'is_trial' => $subscription?->isTrial() ?? false,
+            'is_expired' => $subscription?->isExpired() ?? false,
+            'is_in_grace_period' => $subscription?->isInGracePeriod() ?? false,
+            'is_usable' => $subscription?->isUsable() ?? false,
+            'days_remaining' => $subscription?->daysRemaining() ?? 0,
+            'total_duration_days' => $subscription?->totalDurationDays() ?? 30,
+            'effective_max_devices' => $subscription?->effectiveMaxDevices() ?? 1,
+            'effective_daily_broadcast_limit' => $subscription?->effectiveDailyBroadcastLimit(),
+            'effective_max_contacts' => $subscription?->effectiveMaxContacts(),
+            'restriction_reason' => $this->subscriptionService->getSendRestrictionReason($workspace->id),
+        ];
+
         return Inertia::render('Subscriptions/Index', [
             'workspace' => $workspace,
             'subscription' => $subscription,
+            'subscriptionMeta' => $subscriptionMeta,
             'plans' => $plans,
             'payments' => $payments,
             'audits' => $subscription?->audits()->latest('id')->limit(10)->get() ?? [],
@@ -65,11 +79,7 @@ class SubscriptionController extends Controller
         $billingCycle = $validated['billing_cycle'] ?? 'monthly';
         $plan = Plan::findOrFail($validated['plan_id']);
 
-        if (
-            $plan->slug === 'free-trial-7d'
-            || (bool) ($plan->features['is_trial_promo'] ?? false)
-            || (float) $plan->price_monthly <= 0
-        ) {
+        if ($plan->isTrialPromo()) {
             return redirect()->back()->withErrors([
                 'plan_id' => 'Paket Free Trial 7 Hari hanya berlaku satu kali untuk pengguna baru saat pendaftaran. Silakan pilih paket berbayar untuk melanjutkan.',
             ]);

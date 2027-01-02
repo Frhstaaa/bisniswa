@@ -6,6 +6,7 @@ use App\Models\Campaign;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Models\Subscription;
+use App\Services\Billing\SubscriptionService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +17,7 @@ class BroadcastDispatcher
     public function __construct(
         private WhatsAppGatewayService $gateway,
         private AntiBanThrottleService $throttle,
+        private SubscriptionService $subscriptionService,
     ) {}
 
     /** @return list<string> */
@@ -100,8 +102,13 @@ class BroadcastDispatcher
             return ['success' => false, 'error' => 'Nomor masuk daftar blokir.'];
         }
 
+        $restriction = $this->subscriptionService->getSendRestrictionReason($campaign->workspace_id);
+        if ($restriction !== null) {
+            return ['success' => false, 'error' => $restriction];
+        }
+
         $subscription = Subscription::where('workspace_id', $campaign->workspace_id)->first();
-        if ($subscription && ! $subscription->newQuery()->whereKey($subscription->id)->where('remaining_message_quota', '>', 0)->decrement('remaining_message_quota')) {
+        if (! $subscription || ! $subscription->newQuery()->whereKey($subscription->id)->where('remaining_message_quota', '>', 0)->decrement('remaining_message_quota')) {
             return ['success' => false, 'error' => 'Kuota pesan habis.'];
         }
 

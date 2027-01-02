@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Device;
 use App\Models\Message;
 use App\Models\Subscription;
+use App\Services\Billing\SubscriptionService;
 use App\Traits\HasWorkspaceContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -14,6 +15,10 @@ use Inertia\Response;
 class DashboardController extends Controller
 {
     use HasWorkspaceContext;
+
+    public function __construct(
+        protected SubscriptionService $subscriptionService
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -27,7 +32,7 @@ class DashboardController extends Controller
             ->take(8)
             ->get();
 
-        $maxDevices = $subscription?->plan?->limits['max_devices'] ?? 1;
+        $maxDevices = $subscription?->effectiveMaxDevices() ?? 1;
         $monthlyQuota = $subscription?->monthly_message_quota ?? 5000;
         $remainingQuota = $subscription?->remaining_message_quota ?? $monthlyQuota;
 
@@ -81,9 +86,18 @@ class DashboardController extends Controller
             'busiest_hour' => $busyHourStr,
             'monthly_quota' => $monthlyQuota,
             'remaining_quota' => $remainingQuota,
-            'days_remaining' => $subscription?->daysRemaining() ?? 30,
+            'days_remaining' => $subscription?->daysRemaining() ?? 0,
+            'total_duration_days' => $subscription?->totalDurationDays() ?? 30,
             'subscription_status' => $subscription?->status ?? 'active',
-            'plan_name' => $subscription?->plan?->name ?? 'Starter Lite',
+            'is_trial' => $subscription?->isTrial() ?? false,
+            'is_expired' => $subscription?->isExpired() ?? false,
+            'is_in_grace_period' => $subscription?->isInGracePeriod() ?? false,
+            'can_send' => $this->subscriptionService->canSend($workspace->id),
+            'restriction_reason' => $this->subscriptionService->getSendRestrictionReason($workspace->id),
+            'plan_name' => $subscription?->isTrial()
+                ? 'Free Trial 7 Hari'
+                : ($subscription?->plan?->name ?? 'Starter Lite'),
+            'target_plan_name' => $subscription?->plan?->name ?? 'Starter Lite',
             'ends_at' => $subscription?->ends_at?->translatedFormat('d F Y') ?? now()->addDays(30)->translatedFormat('d F Y'),
         ];
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Device;
 use App\Models\Subscription;
+use App\Services\Billing\SubscriptionService;
 use App\Services\WhatsApp\WhatsAppGatewayService;
 use App\Traits\HasWorkspaceContext;
 use Illuminate\Http\JsonResponse;
@@ -17,7 +18,8 @@ class DeviceController extends Controller
     use HasWorkspaceContext;
 
     public function __construct(
-        protected WhatsAppGatewayService $gatewayService
+        protected WhatsAppGatewayService $gatewayService,
+        protected SubscriptionService $subscriptionService
     ) {}
 
     public function index(Request $request): Response
@@ -26,7 +28,8 @@ class DeviceController extends Controller
 
         $subscription = Subscription::with('plan')->where('workspace_id', $workspace->id)->first();
         $plan = $subscription?->plan;
-        $maxDevices = (int) ($plan?->limits['max_devices'] ?? 1);
+        $maxDevices = $subscription?->effectiveMaxDevices() ?? 1;
+        $canUseWorkspace = $this->subscriptionService->canUseWorkspace($workspace->id);
 
         $devices = Device::where('workspace_id', $workspace->id)
             ->withCount(['messages' => function ($q) {
@@ -40,7 +43,7 @@ class DeviceController extends Controller
             'subscription' => $subscription,
             'plan' => $plan,
             'maxDevices' => $maxDevices,
-            'canAddDevice' => $devices->count() < $maxDevices,
+            'canAddDevice' => $canUseWorkspace && $devices->count() < $maxDevices,
         ]);
     }
 
@@ -48,16 +51,31 @@ class DeviceController extends Controller
     {
         $workspace = $this->getWorkspace($request);
 
+        $restriction = $this->subscriptionService->getWorkspaceRestrictionReason($workspace->id);
+        if ($restriction !== null) {
+            if (! $request->header('X-Inertia') && ($request->wantsJson() || $request->isJson())) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $restriction,
+                    'error' => 'subscription_restricted',
+                ], 402);
+            }
+
+            return redirect()->back()
+                ->with('error', $restriction)
+                ->withErrors(['device_limit' => $restriction]);
+        }
+
         $subscription = Subscription::with('plan')->where('workspace_id', $workspace->id)->first();
         $plan = $subscription?->plan;
-        $maxDevices = (int) ($plan?->limits['max_devices'] ?? 1);
+        $maxDevices = $subscription?->effectiveMaxDevices() ?? 1;
 
         $currentDevicesCount = Device::where('workspace_id', $workspace->id)->count();
 
-        // Enforce max device limit for the subscription plan
+        // Enforce max device limit for the subscription plan (or trial cap)
         if ($currentDevicesCount >= $maxDevices) {
-            $planName = $plan?->name ?? 'Starter Lite';
-            $errorMessage = "Batas kuota perangkat untuk paket {$planName} ({$maxDevices} perangkat) telah tercapai. Harap upgrade ke paket Enterprise Pro untuk menambah hingga 5 perangkat WhatsApp.";
+            $planLabel = $subscription?->isTrial() ? 'Free Trial 7 Hari' : ($plan?->name ?? 'Starter Lite');
+            $errorMessage = "Batas kuota perangkat untuk paket {$planLabel} ({$maxDevices} perangkat) telah tercapai. Silakan upgrade paket di menu Langganan untuk menambah slot perangkat WhatsApp.";
 
             if (! $request->header('X-Inertia') && ($request->wantsJson() || $request->isJson())) {
                 return response()->json([

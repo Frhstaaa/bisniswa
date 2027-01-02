@@ -62,26 +62,58 @@ class SubscriptionService
 
     public function canSend(int $workspaceId): bool
     {
+        return $this->getSendRestrictionReason($workspaceId) === null;
+    }
+
+    public function canUseWorkspace(int $workspaceId): bool
+    {
+        $subscription = $this->subscriptionRepo->findByWorkspaceId($workspaceId);
+
+        return $subscription !== null && $subscription->isUsable();
+    }
+
+    public function getWorkspaceRestrictionReason(int $workspaceId): ?string
+    {
         $subscription = $this->subscriptionRepo->findByWorkspaceId($workspaceId);
         if (! $subscription) {
-            return false;
+            return 'Langganan workspace tidak ditemukan. Silakan pilih paket di menu Langganan.';
         }
 
-        // Check if paused
-        if ($subscription->paused_at !== null) {
-            return false;
+        if ($subscription->paused_at !== null || $subscription->status === 'paused') {
+            return 'Langganan Anda sedang dijeda (paused). Hubungi administrator atau periksa menu Langganan.';
         }
 
-        // Check quota
-        if ($subscription->remaining_message_quota <= 0) {
-            return false;
+        if (in_array($subscription->status, ['suspended', 'cancelled', 'expired'], true)) {
+            return 'Langganan Anda sedang ditangguhkan atau berakhir. Silakan upgrade atau perpanjang paket di menu Langganan.';
         }
 
-        // Check if active or in grace period
-        if (! $subscription->isExpired()) {
-            return true;
+        if ($subscription->isExpired() && ! $subscription->isInGracePeriod()) {
+            if ($subscription->isTrial()) {
+                return 'Masa uji coba gratis 7 hari Anda telah berakhir. Silakan upgrade ke paket berbayar di menu Langganan untuk melanjutkan.';
+            }
+
+            return 'Masa aktif langganan Anda telah berakhir. Silakan perpanjang paket di menu Langganan untuk melanjutkan.';
         }
 
-        return $subscription->isInGracePeriod();
+        return null;
+    }
+
+    public function getSendRestrictionReason(int $workspaceId): ?string
+    {
+        $workspaceReason = $this->getWorkspaceRestrictionReason($workspaceId);
+        if ($workspaceReason !== null) {
+            return $workspaceReason;
+        }
+
+        $subscription = $this->subscriptionRepo->findByWorkspaceId($workspaceId);
+        if (! $subscription || $subscription->remaining_message_quota <= 0) {
+            if ($subscription?->isTrial()) {
+                return 'Kuota pesan uji coba gratis (500 pesan) Anda sudah habis. Silakan upgrade ke paket berbayar di menu Langganan.';
+            }
+
+            return 'Sisa kuota pesan WhatsApp Anda sudah habis (0). Harap lakukan perpanjangan atau upgrade paket di menu Langganan.';
+        }
+
+        return null;
     }
 }

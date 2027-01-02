@@ -35,4 +35,16 @@ class Plan extends Model
     {
         return $this->hasMany(Subscription::class);
     }
+
+    public function isTrialPromo(): bool
+    {
+        return $this->slug === 'free-trial-7d'
+            || (bool) ($this->features['is_trial_promo'] ?? false)
+            || (float) $this->price_monthly <= 0;
+    }
+
+    public function trialDays(): int
+    {
+        return max(1, (int) ($this->limits['trial_days'] ?? 7));
+    }
 }

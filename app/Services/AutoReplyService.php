@@ -8,6 +8,7 @@ use App\Models\Device;
 use App\Models\Message;
 use App\Models\Subscription;
 use App\Models\SystemSetting;
+use App\Services\Billing\SubscriptionService;
 use App\Services\WhatsApp\WhatsAppGatewayService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -17,7 +18,8 @@ use Illuminate\Support\Str;
 class AutoReplyService
 {
     public function __construct(
-        protected WhatsAppGatewayService $gatewayService
+        protected WhatsAppGatewayService $gatewayService,
+        protected SubscriptionService $subscriptionService
     ) {}
 
     /**
@@ -102,6 +104,13 @@ class AutoReplyService
         $masterEnabled = (bool) SystemSetting::get("auto_reply_master_enabled_{$workspaceId}", true);
         if (! $masterEnabled) {
             Log::info("[AutoReply] Skipped inbound message from {$sender} because Auto-Reply master toggle is disabled for workspace {$workspaceId}");
+
+            return null;
+        }
+
+        // 0b. Enforce subscription validity (trial expiry, suspension, pause, and quota)
+        if (! $this->subscriptionService->canSend($workspaceId)) {
+            Log::info("[AutoReply] Skipped inbound message from {$sender} for workspace {$workspaceId}: subscription inactive, trial expired, or quota exhausted.");
 
             return null;
         }
@@ -297,15 +306,34 @@ class AutoReplyService
      */
     protected function dispatchOutboundReply(Device $device, string $sender, string $replyMessage, ?string $mediaUrl, array $replyOptions, int $workspaceId, ?string $sourceType, ?string $ruleName): array
     {
-        // Deduct from workspace message quota if available
+        // Atomically reserve 1 quota unit before dispatching outbound reply
         $subscription = Subscription::where('workspace_id', $workspaceId)->first();
-        if ($subscription && $subscription->remaining_message_quota > 0) {
-            $subscription->decrement('remaining_message_quota');
+        $deducted = false;
+        if ($subscription) {
+            $deducted = Subscription::where('id', $subscription->id)
+                ->where('remaining_message_quota', '>', 0)
+                ->decrement('remaining_message_quota') > 0;
+        }
+
+        if (! $deducted) {
+            return [
+                'success' => false,
+                'source' => $sourceType,
+                'rule_name' => $ruleName,
+                'reply' => $replyMessage,
+                'media_url' => $mediaUrl,
+                'error' => 'Kuota pesan habis atau langganan tidak aktif.',
+            ];
         }
 
         // Dispatch outbound reply via WhatsApp Gateway
         $sendResult = $this->gatewayService->sendMessage($device, $sender, $replyMessage, $mediaUrl, $replyOptions);
         $status = ($sendResult['success'] ?? false) ? ($sendResult['status'] ?? 'sent') : 'failed';
+
+        // Refund quota when gateway send fails
+        if ($status === 'failed' && $subscription) {
+            $subscription->increment('remaining_message_quota');
+        }
 
         // Store outbound message into messages table (Live Chat & Analytics)
         $outbound = Message::create([

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { motion, AnimatePresence } from 'framer-motion';
 import PublicLayout, { usePublicAuth } from '../Layouts/PublicLayout';
 import {
@@ -33,6 +33,8 @@ import {
 export default function Welcome({ plans = [], stats = {} }) {
     const safePlans = Array.isArray(plans) ? plans : (Array.isArray(plans?.data) ? plans.data : Object.values(plans || {}));
     const { openRegisterModal, openLoginModal } = usePublicAuth();
+    const { props } = usePage();
+    const authUser = props?.auth?.user;
 
     // Interactive States
     const [selectedTab, setSelectedTab] = useState('curl');
@@ -1038,7 +1040,10 @@ print(res.json())`,
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 <Check className="w-4 h-4 text-[#1e50ff] shrink-0" />
-                                                <span><strong>{quota.toLocaleString('id-ID')} Kuota Pesan</strong> / Bulan</span>
+                                                <span>
+                                                    <strong>{quota.toLocaleString('id-ID')} Kuota Pesan</strong>{' '}
+                                                    {isTrialPromo ? `(Masa Trial ${trialDays} Hari)` : '/ Bulan'}
+                                                </span>
                                             </div>
                                             <div className="flex items-center gap-2">
                                                 <Check className="w-4 h-4 text-[#1e50ff] shrink-0" />
@@ -1070,16 +1075,29 @@ print(res.json())`,
                                     <div className="pt-6 mt-6 border-t border-slate-100">
                                         <button
                                             type="button"
-                                            onClick={() => openRegisterModal(plan.id, isYearly ? 'annually' : 'monthly')}
-                                            className={`w-full py-3.5 rounded-xl text-xs font-bold text-center transition-all cursor-pointer ${
-                                                isRecommended
-                                                    ? 'bg-[#1e50ff] hover:bg-[#153ec7] text-white shadow-md shadow-blue-600/25'
+                                            disabled={isTrialPromo && Boolean(authUser)}
+                                            onClick={() => {
+                                                if (authUser) {
+                                                    if (!isTrialPromo) {
+                                                        router.visit(`/subscriptions?plan_id=${plan.id}&billing_cycle=${isYearly ? 'annually' : 'monthly'}`);
+                                                    }
+                                                    return;
+                                                }
+                                                openRegisterModal(plan.id, isYearly ? 'annually' : 'monthly');
+                                            }}
+                                            className={`w-full py-3.5 rounded-xl text-xs font-bold text-center transition-all ${
+                                                isTrialPromo && authUser
+                                                    ? 'bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
+                                                    : isRecommended
+                                                    ? 'bg-[#1e50ff] hover:bg-[#153ec7] text-white shadow-md shadow-blue-600/25 cursor-pointer'
                                                     : isTrialPromo
-                                                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20'
-                                                    : 'border-2 border-[#1e50ff] text-[#1e50ff] hover:bg-[#1e50ff] hover:text-white bg-white'
+                                                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-600/20 cursor-pointer'
+                                                    : 'border-2 border-[#1e50ff] text-[#1e50ff] hover:bg-[#1e50ff] hover:text-white bg-white cursor-pointer'
                                             }`}
                                         >
-                                            {isTrialPromo ? `Coba Gratis ${trialDays} Hari →` : `Mulai dengan ${plan.name} →`}
+                                            {isTrialPromo
+                                                ? (authUser ? 'Khusus Pengguna Baru' : `Coba Gratis ${trialDays} Hari →`)
+                                                : `Mulai dengan ${plan.name} →`}
                                         </button>
                                     </div>
                                 </div>
