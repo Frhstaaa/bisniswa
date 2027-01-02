@@ -400,11 +400,9 @@ export default function Pricing({ plans = [], stats = {} }) {
                             return (
                                 <motion.div
                                     key={plan.id}
-                                    initial={{ opacity: 0, y: 24 }}
-                                    whileInView={{ opacity: 1, y: 0 }}
-                                    viewport={{ once: true, margin: '-30px' }}
-                                    transition={{ duration: 0.25, delay: idx * 0.08, ease: [0.16, 1, 0.3, 1] }}
+                                    initial={{ opacity: 1, y: 0 }}
                                     whileHover={{ y: -6 }}
+                                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                                     className="flex flex-col"
                                 >
                                     <Card
@@ -492,7 +490,9 @@ export default function Pricing({ plans = [], stats = {} }) {
                                                 </div>
                                                 <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 transition-all hover:bg-blue-50/50 hover:border-blue-200">
                                                     <span className="text-[10px] text-slate-400 uppercase font-bold block">Kuota Pesan</span>
-                                                    <strong className="text-slate-800 text-xs font-bold">{(plan.monthly_message_quota || 5000).toLocaleString('id-ID')} / bulan</strong>
+                                                    <strong className="text-slate-800 text-xs font-bold">
+                                                        {(plan.monthly_message_quota || 5000).toLocaleString('id-ID')} {isTrialPromo ? `/ ${plan.trial_days} hari` : '/ bulan'}
+                                                    </strong>
                                                 </div>
                                             </div>
 
@@ -542,13 +542,7 @@ export default function Pricing({ plans = [], stats = {} }) {
                 </section>
 
                 {/* ================= INTERACTIVE QUOTA ESTIMATOR ================= */}
-                <motion.section
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, margin: '-40px' }}
-                    transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                    className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8"
-                >
+                <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
                     <Card className="p-7 sm:p-10 rounded-3xl border border-slate-200 bg-white shadow-xl space-y-6">
                         <div className="flex items-center gap-3">
                             <div className="w-11 h-11 rounded-2xl bg-blue-50 text-[#1e50ff] flex items-center justify-center font-bold">
@@ -649,16 +643,10 @@ export default function Pricing({ plans = [], stats = {} }) {
                             })()}
                         </div>
                     </Card>
-                </motion.section>
+                </section>
 
                 {/* ================= DETAILED FEATURE MATRIX ================= */}
-                <motion.section
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, margin: '-40px' }}
-                    transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                    className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8"
-                >
+                <section className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="text-center space-y-2 mb-10">
                         <p className="text-xs font-bold uppercase tracking-widest text-[#1e50ff]">Matriks Perbandingan Fitur</p>
                         <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
@@ -707,16 +695,10 @@ export default function Pricing({ plans = [], stats = {} }) {
                             </table>
                         </div>
                     </div>
-                </motion.section>
+                </section>
 
                 {/* ================= PRICING FAQ SECTION ================= */}
-                <motion.section
-                    initial={{ opacity: 0, y: 20 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, margin: '-40px' }}
-                    transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                    className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8"
-                >
+                <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
                     <div className="text-center space-y-2 mb-8">
                         <p className="text-xs font-bold uppercase tracking-widest text-[#1e50ff]">Tanya Jawab Berlangganan</p>
                         <h2 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
@@ -765,16 +747,10 @@ export default function Pricing({ plans = [], stats = {} }) {
                             </div>
                         ))}
                     </div>
-                </motion.section>
+                </section>
 
                 {/* ================= CTA BANNER ================= */}
-                <motion.section
-                    initial={{ opacity: 0, scale: 0.96 }}
-                    whileInView={{ opacity: 1, scale: 1 }}
-                    viewport={{ once: true, margin: '-40px' }}
-                    transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                    className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-8"
-                >
+                <section className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-8">
                     <div className="rounded-3xl bg-gradient-to-r from-[#08112c] via-[#0d2260] to-[#1e50ff] p-8 sm:p-12 text-white text-center space-y-4 shadow-xl">
                         <h2 className="text-3xl sm:text-4xl font-black tracking-tight">
                             Mulai Berlangganan Sekarang, <span className="font-editorial-italic font-normal">Aktif dalam 1 Menit</span>
@@ -802,7 +778,7 @@ export default function Pricing({ plans = [], stats = {} }) {
                             </Link>
                         </div>
                     </div>
-                </motion.section>
+                </section>
             </div>
         </PublicLayout>
     );

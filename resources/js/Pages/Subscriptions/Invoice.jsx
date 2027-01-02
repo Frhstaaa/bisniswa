@@ -15,12 +15,12 @@ export default function Invoice({ payment, workspace }) {
             <Head title={`Faktur Resmi ${payment.invoice_number} — SAPA Alert Engine`} />
 
             {/* Print Header Bar (Hidden in Print Mode) */}
-            <div className="max-w-3xl mx-auto mb-6 flex items-center justify-between print:hidden">
+            <div className="max-w-3xl mx-auto mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
                 <Link
                     href="/subscriptions"
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1677ff] hover:text-[#0958d9] transition-colors"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1677ff] hover:text-[#0958d9] transition-colors whitespace-nowrap"
                 >
-                    <ArrowLeft className="w-4 h-4" />
+                    <ArrowLeft className="w-4 h-4 shrink-0" />
                     <span>Kembali ke Paket &amp; Langganan</span>
                 </Link>
 
@@ -28,9 +28,9 @@ export default function Invoice({ payment, workspace }) {
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
                     onClick={handlePrint}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#1677ff] hover:bg-[#0958d9] text-white text-xs font-semibold rounded-lg shadow-[0_2px_0_rgba(0,0,0,0.043)] transition-all cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#1677ff] hover:bg-[#0958d9] text-white text-xs font-semibold rounded-lg shadow-[0_2px_0_rgba(0,0,0,0.043)] transition-all cursor-pointer whitespace-nowrap"
                 >
-                    <Printer className="w-4 h-4 text-white" />
+                    <Printer className="w-4 h-4 text-white shrink-0" />
                     <span>Cetak / Unduh PDF</span>
                 </motion.button>
             </div>
@@ -40,7 +40,7 @@ export default function Invoice({ payment, workspace }) {
                 initial={{ opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                className="max-w-3xl mx-auto bg-white rounded-xl border border-[#e6ebf1] shadow-[0_1px_3px_rgba(0,0,0,0.04)] p-8 sm:p-12 print:border-none print:shadow-none print:p-0 space-y-8"
+                className="max-w-3xl mx-auto bg-white rounded-xl border border-[#e6ebf1] shadow-[0_1px_3px_rgba(0,0,0,0.04)] p-4 sm:p-10 print:border-none print:shadow-none print:p-0 space-y-6 sm:space-y-8"
             >
                 {/* Official Letterhead */}
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b-2 border-[#1677ff] pb-6">
@@ -110,8 +110,8 @@ export default function Invoice({ payment, workspace }) {
                 </div>
 
                 {/* Line Items Table */}
-                <div className="border border-[#e6ebf1] rounded-xl overflow-hidden text-xs">
-                    <table className="w-full text-left">
+                <div className="border border-[#e6ebf1] rounded-xl overflow-x-auto text-xs">
+                    <table className="w-full min-w-[520px] text-left">
                         <thead className="bg-[#1677ff] text-white text-[11px] uppercase font-semibold tracking-wider">
                             <tr>
                                 <th className="py-3 px-4">Deskripsi Layanan SaaS</th>

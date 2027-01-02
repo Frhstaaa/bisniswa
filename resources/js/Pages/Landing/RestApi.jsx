@@ -576,7 +576,7 @@ app.listen(8080, () => console.log('Webhook listener aktif di port 8080'));`,
                                         <tr>
                                             <td className="py-2.5 px-4 font-mono font-bold text-[#1e50ff]">phone</td>
                                             <td className="py-2.5 px-4 font-mono text-slate-600">string</td>
-                                            <td className="py-2.5 px-4"><span variant="outline" className="text-red-700 bg-red-50 border-red-200 text-[10px]">Wajib</span></td>
+                                            <td className="py-2.5 px-4"><span className="inline-flex items-center rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700 whitespace-nowrap">Wajib</span></td>
                                             <td className="py-2.5 px-4 text-slate-600">
                                                 Nomor tujuan WhatsApp. Format otomatis dinormalisasi: diawali <code className="bg-slate-100 px-1 py-0.5 rounded">08xxx</code>, <code className="bg-slate-100 px-1 py-0.5 rounded">628xxx</code>, atau <code className="bg-slate-100 px-1 py-0.5 rounded">+628xxx</code>.
                                             </td>
@@ -586,9 +586,9 @@ app.listen(8080, () => console.log('Webhook listener aktif di port 8080'));`,
                                             <td className="py-2.5 px-4 font-mono text-slate-600">string</td>
                                             <td className="py-2.5 px-4">
                                                 {activeEndpointType === 'text' ? (
-                                                    <span variant="outline" className="text-red-700 bg-red-50 border-red-200 text-[10px]">Wajib</span>
+                                                    <span className="inline-flex items-center rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700 whitespace-nowrap">Wajib</span>
                                                 ) : (
-                                                    <span variant="outline" className="text-slate-600 bg-slate-50 border-slate-200 text-[10px]">Opsional (Caption)</span>
+                                                    <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600 whitespace-nowrap">Opsional (Caption)</span>
                                                 )}
                                             </td>
                                             <td className="py-2.5 px-4 text-slate-600">
@@ -599,7 +599,7 @@ app.listen(8080, () => console.log('Webhook listener aktif di port 8080'));`,
                                             <tr>
                                                 <td className="py-2.5 px-4 font-mono font-bold text-[#1e50ff]">media_url</td>
                                                 <td className="py-2.5 px-4 font-mono text-slate-600">string (URL)</td>
-                                                <td className="py-2.5 px-4"><span variant="outline" className="text-red-700 bg-red-50 border-red-200 text-[10px]">Wajib</span></td>
+                                                <td className="py-2.5 px-4"><span className="inline-flex items-center rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-semibold text-red-700 whitespace-nowrap">Wajib</span></td>
                                                 <td className="py-2.5 px-4 text-slate-600">
                                                     URL publik dokumen atau gambar (PDF, JPG, PNG). Sistem gateway akan mengunduh dan mengirimkannya sebagai lampiran WhatsApp asli.
                                                 </td>
@@ -608,7 +608,7 @@ app.listen(8080, () => console.log('Webhook listener aktif di port 8080'));`,
                                         <tr>
                                             <td className="py-2.5 px-4 font-mono font-bold text-slate-700">device_id</td>
                                             <td className="py-2.5 px-4 font-mono text-slate-600">integer</td>
-                                            <td className="py-2.5 px-4"><span variant="outline" className="text-slate-600 bg-slate-50 border-slate-200 text-[10px]">Opsional</span></td>
+                                            <td className="py-2.5 px-4"><span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600 whitespace-nowrap">Opsional</span></td>
                                             <td className="py-2.5 px-4 text-slate-600">
                                                 ID perangkat WhatsApp pengirim tertentu. Jika diabaikan, sistem otomatis memilih perangkat aktif pertama di workspace Anda.
                                             </td>
@@ -627,7 +627,7 @@ app.listen(8080, () => console.log('Webhook listener aktif di port 8080'));`,
                                 </h3>
 
                                 {/* Language Selector Tabs */}
-                                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs">
+                                <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200 text-xs">
                                     {[
                                         { id: 'curl', label: 'cURL' },
                                         { id: 'laravel', label: 'PHP (Laravel)' },
@@ -984,19 +984,19 @@ app.listen(8080, () => console.log('Webhook listener aktif di port 8080'));`,
                         </div>
 
                         {/* Code Container */}
-                        <div className="relative rounded-2xl bg-slate-950 p-4 sm:p-5 font-mono text-xs text-slate-200 shadow-inner overflow-x-auto border border-slate-800">
-                            <div className="flex items-center justify-between pb-3 mb-3 border-b border-slate-800/80 text-[11px] text-slate-400">
-                                <span className="font-mono text-blue-400">
+                        <div className="relative rounded-2xl bg-slate-950 font-mono text-xs text-slate-200 shadow-inner overflow-hidden border border-slate-800">
+                            <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5 border-b border-slate-800/80 text-[11px] text-slate-400">
+                                <span className="font-mono text-blue-400 truncate min-w-0" title={activeWebhookLang === 'php' ? 'app/Http/Controllers/WhatsAppWebhookController.php' : 'server.js'}>
                                     {activeWebhookLang === 'php' ? 'app/Http/Controllers/WhatsAppWebhookController.php' : 'server.js'}
                                 </span>
                                 <CopyButton
                                     textToCopy={webhookReceiverSnippets[activeWebhookLang]}
                                     label="Salin Handler"
                                     variant="dark"
-                                    className="text-[11px] py-1 px-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700"
+                                    className="shrink-0 whitespace-nowrap text-[11px] py-1 px-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700"
                                 />
                             </div>
-                            <pre className="leading-relaxed"><code>{webhookReceiverSnippets[activeWebhookLang]}</code></pre>
+                            <pre className="p-4 sm:p-5 overflow-x-auto leading-relaxed"><code>{webhookReceiverSnippets[activeWebhookLang]}</code></pre>
                         </div>
                     </Card>
                 </section>

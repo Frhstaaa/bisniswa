@@ -232,7 +232,7 @@ export default function BroadcastIndex({ workspace, devices, campaigns, groups =
                                         <select
                                             value={deviceId}
                                             onChange={(e) => setDeviceId(e.target.value)}
-                                            className="w-full h-9 px-3 py-1.5 rounded-lg border border-[#d9d9d9] text-xs text-[#262626] focus:border-[#1677ff] focus:outline-none bg-white"
+                                            className="w-full h-10 px-3 py-2 rounded-lg border border-[#d9d9d9] text-xs text-[#262626] focus:border-[#1677ff] focus:outline-none bg-white truncate"
                                             required
                                         >
                                             {devices.map((d) => (
@@ -328,16 +328,16 @@ export default function BroadcastIndex({ workspace, devices, campaigns, groups =
 
                                 {/* Media Attachment */}
                                 <div className="flex flex-col gap-2">
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                         <label className="font-semibold text-[#595959] flex items-center gap-1.5">
-                                            <Paperclip className="size-3.5 text-[#8c8c8c]" />
+                                            <Paperclip className="size-3.5 text-[#8c8c8c] shrink-0" />
                                             <span>Lampiran Media / Dokumen (Opsional)</span>
                                         </label>
-                                        <div className="flex items-center bg-[#f5f5f5] p-0.5 rounded-lg border border-[#e8e8e8] text-[11px]">
+                                        <div className="inline-flex self-start sm:self-auto items-center bg-[#f5f5f5] p-0.5 rounded-lg border border-[#e8e8e8] text-[11px] shrink-0">
                                             <button
                                                 type="button"
                                                 onClick={() => setMediaSource('upload')}
-                                                className={`px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer ${
+                                                className={`px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer whitespace-nowrap ${
                                                     mediaSource === 'upload'
                                                         ? 'bg-white text-[#1677ff] shadow-xs'
                                                         : 'text-[#8c8c8c] hover:text-[#262626]'
@@ -348,7 +348,7 @@ export default function BroadcastIndex({ workspace, devices, campaigns, groups =
                                             <button
                                                 type="button"
                                                 onClick={() => setMediaSource('url')}
-                                                className={`px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer ${
+                                                className={`px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer whitespace-nowrap ${
                                                     mediaSource === 'url'
                                                         ? 'bg-white text-[#1677ff] shadow-xs'
                                                         : 'text-[#8c8c8c] hover:text-[#262626]'

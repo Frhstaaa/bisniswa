@@ -319,20 +319,20 @@ export default function AdminStaffIndex({
                     </div>
 
                     {/* ACTION BUTTONS & TAB SWITCHER */}
-                    <div className="flex flex-wrap items-center gap-2.5">
-                        <div className="p-1 bg-slate-100 rounded-xl flex items-center border border-slate-200">
+                    <div className="flex flex-wrap items-center gap-2.5 max-w-full">
+                        <div className="p-1 bg-slate-100 rounded-xl flex items-center border border-slate-200 overflow-x-auto no-scrollbar max-w-full">
                             <button
                                 type="button"
                                 onClick={() => setActiveTab('staff')}
-                                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                                     activeTab === 'staff'
                                         ? 'bg-white text-slate-900 shadow-xs'
                                         : 'text-slate-500 hover:text-slate-900'
                                 }`}
                             >
-                                <Users className="w-3.5 h-3.5" />
+                                <Users className="w-3.5 h-3.5 shrink-0" />
                                 <span>Akun Staff Internal</span>
-                                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-slate-100 text-slate-700">
+                                <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] bg-slate-100 text-slate-700 whitespace-nowrap">
                                     {staffList.length}
                                 </span>
                             </button>
@@ -340,15 +340,15 @@ export default function AdminStaffIndex({
                             <button
                                 type="button"
                                 onClick={() => setActiveTab('roles')}
-                                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                                     activeTab === 'roles'
                                         ? 'bg-white text-slate-900 shadow-xs'
                                         : 'text-slate-500 hover:text-slate-900'
                                 }`}
                             >
-                                <Sliders className="w-3.5 h-3.5" />
+                                <Sliders className="w-3.5 h-3.5 shrink-0" />
                                 <span>Setup Grup & Hak Akses</span>
-                                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-emerald-100 text-emerald-800 font-bold">
+                                <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] bg-emerald-100 text-emerald-800 font-bold whitespace-nowrap">
                                     {rolesList.length} Grup
                                 </span>
                             </button>
@@ -458,11 +458,11 @@ export default function AdminStaffIndex({
                                     />
                                 </form>
 
-                                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg text-xs font-medium overflow-x-auto max-w-full">
+                                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg text-xs font-medium overflow-x-auto no-scrollbar w-full sm:w-auto max-w-full">
                                     <button
                                         type="button"
                                         onClick={() => handleFilterRole('all')}
-                                        className={`px-3 py-1 rounded-md transition-all ${
+                                        className={`px-3 py-1.5 rounded-md transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                                             roleFilter === 'all'
                                                 ? 'bg-white text-slate-900 font-bold shadow-2xs'
                                                 : 'text-slate-500 hover:text-slate-900'
@@ -478,7 +478,7 @@ export default function AdminStaffIndex({
                                                 key={r.slug}
                                                 type="button"
                                                 onClick={() => handleFilterRole(r.slug)}
-                                                className={`px-3 py-1 rounded-md transition-all capitalize ${
+                                                className={`px-3 py-1.5 rounded-md transition-all capitalize whitespace-nowrap shrink-0 cursor-pointer ${
                                                     roleFilter === r.slug
                                                         ? 'bg-white text-slate-900 font-bold shadow-2xs'
                                                         : 'text-slate-500 hover:text-slate-900'

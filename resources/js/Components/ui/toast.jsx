@@ -143,7 +143,7 @@ export default function Toast() {
     return (
         <aside
             aria-live="polite"
-            className="fixed top-5 right-4 sm:right-6 z-[9999] max-w-sm sm:max-w-md w-full pointer-events-auto"
+            className="fixed top-[76px] left-4 right-4 sm:left-auto sm:right-6 z-[9999] sm:max-w-md sm:w-full pointer-events-auto"
         >
             <AnimatePresence mode="wait">
                 <motion.div

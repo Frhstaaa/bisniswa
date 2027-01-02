@@ -200,47 +200,47 @@ export default function Dashboard({
         );
     };
 
-    const renderMessagesTable = (emptyAction = false) => (
-        <Table className="min-w-[620px]">
-            <TableHeader>
-                <TableRow className="hover:bg-[#fafafb]">
-                    <TableHead className="pl-5">Penerima &amp; Nomor</TableHead>
-                    <TableHead>Isi Ringkasan</TableHead>
-                    <TableHead className="hidden md:table-cell">Perangkat</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right pr-5">Waktu</TableHead>
-                </TableRow>
-            </TableHeader>
-            <TableBody>
-                {messagesList.length === 0 ? (
-                    <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={5} className="py-10 text-center text-[#8c8c8c]">
-                            <div className="flex flex-col items-center justify-center gap-2">
-                                <div className="size-10 rounded-full bg-[#fafafb] border border-[#f0f0f0] flex items-center justify-center text-[#bfbfbf]">
-                                    <MessageSquare className="size-5" />
-                                </div>
-                                <p className="text-xs font-semibold text-[#262626]">
-                                    Belum Ada Riwayat Pesan
-                                </p>
-                                <p className="text-[11px] text-[#8c8c8c] max-w-sm">
-                                    Pesan yang dikirim melalui REST API, broadcast massal, atau inbox akan muncul secara realtime di sini.
-                                </p>
-                                {emptyAction && (
-                                    <Link href="/broadcast" className="pt-1">
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            className="border-[#91caff] text-[#1677ff] hover:bg-[#e6f4ff] cursor-pointer"
-                                        >
-                                            Mulai Broadcast Baru
-                                        </Button>
-                                    </Link>
-                                )}
-                            </div>
-                        </TableCell>
+    const renderMessagesTable = (emptyAction = false) => {
+        if (messagesList.length === 0) {
+            return (
+                <div className="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center text-[#8c8c8c]">
+                    <div className="size-10 rounded-full bg-[#fafafb] border border-[#f0f0f0] flex items-center justify-center text-[#bfbfbf]">
+                        <MessageSquare className="size-5" />
+                    </div>
+                    <p className="text-xs font-semibold text-[#262626]">
+                        Belum Ada Riwayat Pesan
+                    </p>
+                    <p className="text-[11px] text-[#8c8c8c] max-w-sm">
+                        Pesan yang dikirim melalui REST API, broadcast massal, atau inbox akan muncul secara realtime di sini.
+                    </p>
+                    {emptyAction && (
+                        <Link href="/broadcast" className="pt-1">
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                className="border-[#91caff] text-[#1677ff] hover:bg-[#e6f4ff] cursor-pointer"
+                            >
+                                Mulai Broadcast Baru
+                            </Button>
+                        </Link>
+                    )}
+                </div>
+            );
+        }
+
+        return (
+            <Table className="min-w-[620px]">
+                <TableHeader>
+                    <TableRow className="hover:bg-[#fafafb]">
+                        <TableHead className="pl-5">Penerima &amp; Nomor</TableHead>
+                        <TableHead>Isi Ringkasan</TableHead>
+                        <TableHead className="hidden md:table-cell">Perangkat</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead className="text-right pr-5">Waktu</TableHead>
                     </TableRow>
-                ) : (
-                    messagesList.map((msg) => (
+                </TableHeader>
+                <TableBody>
+                    {messagesList.map((msg) => (
                         <TableRow key={msg.id}>
                             <TableCell className="pl-5 py-3.5">
                                 <div className="flex items-center gap-2.5">
@@ -274,11 +274,11 @@ export default function Dashboard({
                                 {msg.sent_at ? new Date(msg.sent_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : '-'}
                             </TableCell>
                         </TableRow>
-                    ))
-                )}
-            </TableBody>
-        </Table>
-    );
+                    ))}
+                </TableBody>
+            </Table>
+        );
+    };
 
     return (
         <AppLayout title="Ikhtisar Workspace">
@@ -437,7 +437,7 @@ export default function Dashboard({
                                     </div>
                                 </Link>
                                 <Link
-                                    href="/auto-replies"
+                                    href="/auto-reply"
                                     className="flex items-start gap-2.5 rounded-lg border border-[#d6e4ff] bg-white p-3 transition-colors hover:border-[#1677ff]"
                                 >
                                     <Circle className="mt-0.5 size-4 shrink-0 text-[#1677ff]" />

@@ -537,28 +537,7 @@ export default function AppLayout({ children, title }) {
                 {/* MAIN PAGE BODY */}
                 <main className="flex-1 min-w-0 max-w-full overflow-x-hidden px-3 py-4 pb-24 sm:px-5 sm:py-6 lg:p-8 lg:pb-8">
                     {/* Themed In-Page Flash Alerts */}
-                    {!dismissedFlash && flash.success && (
-                        <Alert variant="success" onClose={() => setDismissedFlash(true)} className="animate-fade-in-up">
-                            <AlertTitle>Berhasil Dilakukan</AlertTitle>
-                            <AlertDescription>{flash.success}</AlertDescription>
-                        </Alert>
-                    )}
-
-                    {!dismissedFlash && flash.warning && (
-                        <Alert variant="warning" onClose={() => setDismissedFlash(true)} className="animate-fade-in-up">
-                            <AlertTitle>Perhatian</AlertTitle>
-                            <AlertDescription>{flash.warning}</AlertDescription>
-                        </Alert>
-                    )}
-
-                    {!dismissedFlash && flash.error && (
-                        <Alert variant="destructive" onClose={() => setDismissedFlash(true)} className="animate-fade-in-up">
-                            <AlertTitle>Terjadi Kesalahan</AlertTitle>
-                            <AlertDescription>{flash.error}</AlertDescription>
-                        </Alert>
-                    )}
-
-                    {/* Floating Toast Notification */}
+                    {/* Floating Toast Notification (handles flash success/warning/error without duplicating banners) */}
                     <Toast />
 
                     <PageTransition routeKey={url} className="min-w-0 max-w-full space-y-6">

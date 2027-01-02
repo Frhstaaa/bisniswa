@@ -156,7 +156,7 @@ export default function SettingsIndex({ settings, aiHelp = {} }) {
                 </div>
 
                 {/* 2. TABS NAVIGATION */}
-                <div className="flex items-center gap-1 p-0.5 bg-slate-100 rounded-lg border border-slate-200 shadow-2xs max-w-3xl overflow-x-auto">
+                <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg border border-slate-200 shadow-2xs max-w-full lg:max-w-3xl overflow-x-auto no-scrollbar">
                     {[
                         { id: 'general', label: 'Branding & Kontak', icon: Building2 },
                         { id: 'whatsapp', label: 'WhatsApp Cluster', icon: Server },

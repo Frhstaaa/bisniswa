@@ -854,7 +854,7 @@ print(res.json())`,
                 </div>
 
                 {/* Endpoint Scenario Switcher */}
-                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0 sm:flex-wrap justify-start sm:justify-center px-1">
+                <div className="flex flex-wrap items-center justify-center gap-2 px-1">
                     {Object.keys(endpoints).map((key) => {
                         const isSelected = selectedEndpoint === key;
                         return (
@@ -877,8 +877,8 @@ print(res.json())`,
                 {/* Code Terminal Box */}
                 <div className="rounded-3xl border border-slate-800 bg-[#071326] shadow-2xl overflow-hidden max-w-4xl mx-auto">
                     {/* Language Tabs & Copy Button */}
-                    <div className="px-3 sm:px-5 py-3 bg-[#0c1a30] border-b border-white/10 flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                    <div className="px-3 sm:px-5 py-3 bg-[#0c1a30] border-b border-white/10 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                             {['curl', 'php', 'node', 'python'].map((tab) => {
                                 const isSelected = selectedTab === tab;
                                 return (

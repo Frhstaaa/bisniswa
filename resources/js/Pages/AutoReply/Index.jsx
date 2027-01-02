@@ -1969,12 +1969,12 @@ export default function AutoReplyIndex({
                     )}
                 </div>
 
-                {/* FLOATING ACTION BUTTON (BOTTOM-RIGHT) TO OPEN SIMULATOR */}
+                {/* FLOATING ACTION BUTTON TO OPEN SIMULATOR (Clears mobile dock & Sapin widget) */}
                 {!isSimulatorOpen && (
                     <button
                         type="button"
                         onClick={() => setIsSimulatorOpen(true)}
-                        className="fixed bottom-6 right-6 z-40 bg-slate-900 hover:bg-slate-800 text-white pl-3.5 pr-4 py-2.5 rounded-full shadow-2xl border border-slate-700/80 flex items-center gap-2.5 text-xs font-semibold hover:scale-105 active:scale-95 transition-all cursor-pointer group"
+                        className="fixed bottom-[88px] left-4 lg:bottom-6 lg:left-auto lg:right-[156px] z-40 bg-slate-900 hover:bg-slate-800 text-white pl-3.5 pr-4 py-2.5 rounded-full shadow-xl border border-slate-700/80 flex items-center gap-2 text-xs font-semibold hover:scale-105 active:scale-95 transition-all cursor-pointer group whitespace-nowrap"
                         title="Buka simulator WhatsApp untuk uji interaktif"
                     >
                         <span className="relative flex h-2.5 w-2.5">
